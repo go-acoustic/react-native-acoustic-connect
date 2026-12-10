@@ -1,3 +1,197 @@
+## 19.2.6 (2026-12-08)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+* CA-159761 capture the screen on display at a late enable() ([#153](https://github.com/go-acoustic/react-native-acoustic-connect/issues/153)) ([8736eda](https://github.com/go-acoustic/react-native-acoustic-connect/commit/8736eda9b128968e56e472d46ee2a3f7fb172167))
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.2.5 (2026-11-24)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+* CA-159761 capture the screen on display at a late enable() ([#153](https://github.com/go-acoustic/react-native-acoustic-connect/issues/153)) ([8736eda](https://github.com/go-acoustic/react-native-acoustic-connect/commit/8736eda9b128968e56e472d46ee2a3f7fb172167))
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.2.4 (2026-11-23)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.2.3 (2026-11-23)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.2.2 (2026-11-19)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.2.1 (2026-11-18)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.26 (2026-11-05)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.25 (2026-11-04)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.24 (2026-11-04)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.23 (2026-11-04)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.22 (2026-11-03)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.21 (2026-10-30)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.20 (2026-10-28)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.19 (2026-10-28)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.18 (2026-10-28)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.17 (2026-10-28)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.16 (2026-10-27)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.15 (2026-10-26)
+
+### Bug Fixes
+
+* CA-159219 only count an active PodSpecs source line ([#134](https://github.com/go-acoustic/react-native-acoustic-connect/issues/134)) ([9f28890](https://github.com/go-acoustic/react-native-acoustic-connect/commit/9f2889027e318f01d08f56723ac0ff6d0049f00b)), closes [cordova-acoustic-connect#64](https://github.com/aipoweredmarketer/cordova-acoustic-connect/issues/64) [#123](https://github.com/go-acoustic/react-native-acoustic-connect/issues/123)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.14 (2026-10-26)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.13 (2026-10-26)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.12 (2026-10-22)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.11 (2026-10-21)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.10 (2026-10-21)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
+## 19.1.9 (2026-10-21)
+
+### Reverts
+
+* Revert "Beta ReactNativeConnect build: 18.0.36" ([609ad7d](https://github.com/go-acoustic/react-native-acoustic-connect/commit/609ad7d3244ec06f27dced5864d40585c5b3c9cf))
 ## 19.1.8 (2026-10-07)
 
 ### Reverts

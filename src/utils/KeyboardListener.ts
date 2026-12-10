@@ -1,5 +1,5 @@
 /********************************************************************************************
-* Copyright (C) 2025 Acoustic, L.P. All rights reserved.
+* Copyright (C) 2025, 2026 Acoustic, L.P. All rights reserved.
 *
 * NOTICE: This file contains material that is confidential and proprietary to
 * Acoustic, L.P. and/or other developers. No license is granted under any intellectual or
@@ -89,6 +89,16 @@ class KeyboardListener {
         };
 
         const keyboardDidHide = async (): Promise<void> => {
+            // Android posts a layout only on a route change or a return to
+            // the foreground, so what was typed reached no layout. The
+            // `defaultProps.onChange` below cannot help: React 19 applies
+            // defaultProps to class components only, and TextInput is a
+            // function component. The keyboard hiding is the signal left, so
+            // capture the screen as it now stands, with no screen view
+            // (CA-161119). iOS posts text changes itself.
+            if (this.enabled && Platform.OS === "android") {
+                TLTRN.captureLayout(TLTRN.currentScreen);
+            }
             let values = Object.values(_x);
             for (let value of values) {
                 let { text, controlId, ariaLabel, target } = value;

@@ -34,10 +34,13 @@ namespace margelo::nitro::acousticconnectrn {
       prototype.registerHybridMethod("logScreenViewContextLoad", &HybridAcousticConnectRNSpec::logScreenViewContextLoad);
       prototype.registerHybridMethod("logScreenViewContextUnload", &HybridAcousticConnectRNSpec::logScreenViewContextUnload);
       prototype.registerHybridMethod("logScreenLayout", &HybridAcousticConnectRNSpec::logScreenLayout);
+      prototype.registerHybridMethod("captureLayout", &HybridAcousticConnectRNSpec::captureLayout);
       prototype.registerHybridMethod("logDialogShowEvent", &HybridAcousticConnectRNSpec::logDialogShowEvent);
       prototype.registerHybridMethod("logDialogDismissEvent", &HybridAcousticConnectRNSpec::logDialogDismissEvent);
       prototype.registerHybridMethod("logDialogButtonClickEvent", &HybridAcousticConnectRNSpec::logDialogButtonClickEvent);
       prototype.registerHybridMethod("logDialogCustomEvent", &HybridAcousticConnectRNSpec::logDialogCustomEvent);
+      prototype.registerHybridMethod("logModalLayout", &HybridAcousticConnectRNSpec::logModalLayout);
+      prototype.registerHybridMethod("flushModalLayout", &HybridAcousticConnectRNSpec::flushModalLayout);
       prototype.registerHybridMethod("logIdentity", &HybridAcousticConnectRNSpec::logIdentity);
       prototype.registerHybridMethod("pushDidRegisterWithToken", &HybridAcousticConnectRNSpec::pushDidRegisterWithToken);
       prototype.registerHybridMethod("pushDidFailToRegister", &HybridAcousticConnectRNSpec::pushDidFailToRegister);

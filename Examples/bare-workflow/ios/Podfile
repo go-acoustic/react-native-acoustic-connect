@@ -16,6 +16,15 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
+# go-acoustic/PodSpecs is the Acoustic spec repo. CocoaPods trunk becomes
+# read-only on 2 December 2026 and receives no later Connect SDK versions, so
+# they are published there. CocoaPods merges versions across sources, so a
+# version that exists only on trunk still resolves.
+# Declaring any source disables CocoaPods' implicit CDN default, so the CDN is
+# listed as well.
+source 'https://github.com/go-acoustic/PodSpecs.git'
+source 'https://cdn.cocoapods.org/'
+
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
@@ -58,6 +67,22 @@ target 'ConnectBareWorkflowDemo' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # Xcode 27 rejects a deployment target below 15.0. react_native_post_install
+    # raises pod targets to min_ios_version_supported but not their resource
+    # bundle targets (RNCAsyncStorage-RNCAsyncStorage_resources stays at 13.4),
+    # so raise any resource bundle below that minimum to it.
+    min_ios = Gem::Version.new(min_ios_version_supported)
+    installer.target_installation_results.pod_target_installation_results.each_value do |result|
+      result.resource_bundle_targets.each do |bundle|
+        bundle.build_configurations.each do |build_config|
+          target = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+          if target && Gem::Version.correct?(target) && Gem::Version.new(target) < min_ios
+            build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios.to_s
+          end
+        end
+      end
+    end
 
     # Xcode 26+ fmt patch — relaxes the `__apple_build_version__` guard in
     # `fmt/include/fmt/base.h` so the non-consteval format path is used on

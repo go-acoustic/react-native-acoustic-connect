@@ -47,6 +47,29 @@ internal enum ConnectRNParsing {
         return false
     }
 
+    /// Absent or `null` means `true`; an unreadable value means `false`, so a typo cannot start capture before consent.
+    static func parseAutoStart(_ raw: Any?) -> Bool {
+        if raw == nil || raw is NSNull { return true }
+        if let n = raw as? NSNumber {
+            return CFGetTypeID(n) == CFBooleanGetTypeID() ? n.boolValue : n == 1
+        }
+        if let s = raw as? String {
+            switch s.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n")).lowercased() {
+            case "true", "yes", "1": return true
+            case "false", "no", "0": return false
+            default:
+                configLog.warning("AutoStart string \"\(s, privacy: .public)\" not recognised. Falling back to false: the SDK starts only when the app calls enable().")
+                return false
+            }
+        }
+        configLog.warning("AutoStart is neither a Bool nor a recognised string. Falling back to false: the SDK starts only when the app calls enable().")
+        return false
+    }
+
+    static func isScreenName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     static func parseIOSPushMode(_ raw: String?) -> IOSPushMode {
         switch raw?.lowercased() {
         case "automatic", "auto", nil, "":
@@ -57,6 +80,21 @@ internal enum ConnectRNParsing {
             configLog.error("iOSPushMode \"\(raw ?? "", privacy: .public)\" not recognised. Allowed values: \"automatic\", \"manual\". Falling back to \"automatic\".")
             return .automatic
         }
+    }
+
+    /// Whether the bridge enables the SDK at app launch rather than when JS
+    /// first loads the module. Only with push on: the SDK's notification
+    /// delegate must exist before launch completes or iOS drops a cold-start
+    /// notification tap. `PushEnabled` alone decides it, in both push modes,
+    /// because `resolvePushConfig` turns push off exactly when it is false.
+    /// A config without AppKey or PostMessageUrl is left to the JS-time load,
+    /// which reports the problem once.
+    static func enablesAtLaunch(from connectData: [String: Any]) -> Bool {
+        guard parseAutoStart(connectData["AutoStart"]) else { return false }
+        guard let appKey = connectData["AppKey"] as? String, !appKey.isEmpty,
+              let postURL = connectData["PostMessageUrl"] as? String, !postURL.isEmpty
+        else { return false }
+        return parsePushEnabled(connectData["PushEnabled"])
     }
 
     /// Resolves `PushEnabled` + `iOSPushMode` + `iOSAppGroupIdentifier` from the

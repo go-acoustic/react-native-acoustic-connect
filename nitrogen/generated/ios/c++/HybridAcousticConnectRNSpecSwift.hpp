@@ -241,6 +241,14 @@ namespace margelo::nitro::acousticconnectrn {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline bool captureLayout(const std::string& name, double delay) override {
+      auto __result = _swiftPart.captureLayout(name, std::forward<decltype(delay)>(delay));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
     inline bool logDialogShowEvent(const std::string& dialogId, const std::string& dialogTitle, const std::string& dialogType) override {
       auto __result = _swiftPart.logDialogShowEvent(dialogId, dialogTitle, dialogType);
       if (__result.hasError()) [[unlikely]] {
@@ -267,6 +275,22 @@ namespace margelo::nitro::acousticconnectrn {
     }
     inline bool logDialogCustomEvent(const std::string& dialogId, const std::string& eventName, const std::unordered_map<std::string, std::variant<bool, std::string, double>>& values) override {
       auto __result = _swiftPart.logDialogCustomEvent(dialogId, eventName, values);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline bool logModalLayout(double viewTag) override {
+      auto __result = _swiftPart.logModalLayout(std::forward<decltype(viewTag)>(viewTag));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<bool>> flushModalLayout(double viewTag) override {
+      auto __result = _swiftPart.flushModalLayout(std::forward<decltype(viewTag)>(viewTag));
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

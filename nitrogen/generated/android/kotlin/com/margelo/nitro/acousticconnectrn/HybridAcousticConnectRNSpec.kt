@@ -115,6 +115,10 @@ abstract class HybridAcousticConnectRNSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun captureLayout(name: String, delay: Double): Boolean
+  
+  @DoNotStrip
+  @Keep
   abstract fun logDialogShowEvent(dialogId: String, dialogTitle: String, dialogType: String): Boolean
   
   @DoNotStrip
@@ -128,6 +132,14 @@ abstract class HybridAcousticConnectRNSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun logDialogCustomEvent(dialogId: String, eventName: String, values: Map<String, Variant_Boolean_String_Double>): Boolean
+  
+  @DoNotStrip
+  @Keep
+  abstract fun logModalLayout(viewTag: Double): Boolean
+  
+  @DoNotStrip
+  @Keep
+  abstract fun flushModalLayout(viewTag: Double): Promise<Boolean>
   
   @DoNotStrip
   @Keep

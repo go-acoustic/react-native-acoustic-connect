@@ -171,6 +171,11 @@ namespace margelo::nitro::acousticconnectrn {
     auto __result = method(_javaPart, jni::make_jstring(name), delay);
     return static_cast<bool>(__result);
   }
+  bool JHybridAcousticConnectRNSpec::captureLayout(const std::string& name, double delay) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean(jni::alias_ref<jni::JString> /* name */, double /* delay */)>("captureLayout");
+    auto __result = method(_javaPart, jni::make_jstring(name), delay);
+    return static_cast<bool>(__result);
+  }
   bool JHybridAcousticConnectRNSpec::logDialogShowEvent(const std::string& dialogId, const std::string& dialogTitle, const std::string& dialogType) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean(jni::alias_ref<jni::JString> /* dialogId */, jni::alias_ref<jni::JString> /* dialogTitle */, jni::alias_ref<jni::JString> /* dialogType */)>("logDialogShowEvent");
     auto __result = method(_javaPart, jni::make_jstring(dialogId), jni::make_jstring(dialogTitle), jni::make_jstring(dialogType));
@@ -196,6 +201,27 @@ namespace margelo::nitro::acousticconnectrn {
       return __map;
     }());
     return static_cast<bool>(__result);
+  }
+  bool JHybridAcousticConnectRNSpec::logModalLayout(double viewTag) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean(double /* viewTag */)>("logModalLayout");
+    auto __result = method(_javaPart, viewTag);
+    return static_cast<bool>(__result);
+  }
+  std::shared_ptr<Promise<bool>> JHybridAcousticConnectRNSpec::flushModalLayout(double viewTag) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(double /* viewTag */)>("flushModalLayout");
+    auto __result = method(_javaPart, viewTag);
+    return [&]() {
+      auto __promise = Promise<bool>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<jni::JBoolean>(__boxedResult);
+        __promise->resolve(static_cast<bool>(__result->value()));
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
   }
   std::shared_ptr<Promise<bool>> JHybridAcousticConnectRNSpec::logIdentity(const std::string& identifierName, const std::string& identifierValue, const std::optional<std::string>& signalType, const std::optional<std::unordered_map<std::string, std::string>>& additionalParameters) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* identifierName */, jni::alias_ref<jni::JString> /* identifierValue */, jni::alias_ref<jni::JString> /* signalType */, jni::alias_ref<jni::JMap<jni::JString, jni::JString>> /* additionalParameters */)>("logIdentity");

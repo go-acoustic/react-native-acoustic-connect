@@ -5,9 +5,11 @@ import {
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import React from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { Platform, StyleSheet, Text } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Connect } from 'react-native-acoustic-connect'
 import { BehaviourScreen } from '@shared/screens/BehaviourScreen'
+import { GesturesScreen } from '@shared/screens/GesturesScreen'
 import { IdentityScreen } from '@shared/screens/IdentityScreen'
 import { PushScreen } from '@shared/screens/PushScreen'
 import { ScreenViewsScreen } from '@shared/screens/ScreenViewsScreen'
@@ -72,6 +74,12 @@ function BehaviourNavigator() {
         options={({ route }) => ({ title: route.params?.name ?? 'Detail' })}
       />
       <BehaviourStack.Screen
+        name="Gestures"
+        component={GesturesScreen}
+        initialParams={{ name: 'Gestures' }}
+        options={{ title: 'Gestures', gestureEnabled: false }}
+      />
+      <BehaviourStack.Screen
         name="ScreenViews"
         component={ScreenViewsScreen}
         initialParams={{ name: 'Screen Views' }}
@@ -99,6 +107,14 @@ function BehaviourNavigator() {
 }
 
 type TabRouteName = keyof TabParamList
+
+// Bottom strip the Android launcher takes for its home gesture, measured as
+// 32 dp on the CI emulator (API 37, 1080x1920 at 160 dpi): a large screen with
+// the taskbar hidden in apps, where Android reports no inset for that strip,
+// so the bottom safe-area inset is 0 and a tab tap starts a home gesture.
+// Where the app does not draw behind the navigation bar (bare workflow on
+// Android 14 and older), this only adds space below the tabs.
+const ANDROID_GESTURE_AREA_HEIGHT = 32
 
 const TAB_ICONS: Record<TabRouteName, string> = {
   Push: '🔔',
@@ -139,6 +155,11 @@ function TabIcon({ name, focused }: TabIconProps) {
  */
 export function RootNavigator() {
   const navigationRef = useNavigationContainerRef()
+  const insets = useSafeAreaInsets()
+  const tabBarBottomInset =
+    Platform.OS === 'android'
+      ? Math.max(insets.bottom, ANDROID_GESTURE_AREA_HEIGHT)
+      : insets.bottom
   return (
     <Connect
       captureKeyboardEvents
@@ -147,6 +168,7 @@ export function RootNavigator() {
     >
       <NavigationContainer ref={navigationRef}>
         <Tabs.Navigator
+          safeAreaInsets={{ bottom: tabBarBottomInset }}
           screenOptions={({ route }) => ({
             headerStyle: { backgroundColor: Colors.background },
             headerTitleStyle: { color: Colors.violet, fontWeight: '700' },

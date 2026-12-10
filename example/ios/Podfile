@@ -10,6 +10,12 @@ require Pod::Executable.execute_command('node', ['-p',
 # the CDN stays primary (fast) for React Native and other deps, and the git
 # mirror supplies versions the CDN hasn't published yet. Declaring any source
 # disables the implicit CDN default, so the CDN must be listed explicitly.
+#
+# go-acoustic/PodSpecs is the Acoustic spec repo. CocoaPods trunk becomes
+# read-only on 2 December 2026 and receives no later Connect SDK versions, so
+# they are published there. CocoaPods merges versions across sources, so a
+# version that exists only on trunk still resolves.
+source 'https://github.com/go-acoustic/PodSpecs.git'
 source 'https://cdn.cocoapods.org/'
 source 'https://github.com/CocoaPods/Specs.git'
 

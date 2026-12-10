@@ -1,8 +1,9 @@
 {
     "Connect": {
         "AndroidNotificationIconResName": "ic_notification",
-        "AndroidVersion": "11.1.17",
+        "AndroidVersion": "11.2.7",
         "AppKey": "YOUR_CONNECT_APP_KEY_HERE",
+        "AutoStart": true,
         "KillSwitchUrl": "YOUR_KILL_SWITCH_URL_HERE",
         "PostMessageUrl": "YOUR_POST_MESSAGE_URL_HERE",
         "PushEnabled": false,

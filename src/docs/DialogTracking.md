@@ -29,6 +29,10 @@ Alert.alert(
 );
 ```
 
+### `<Modal>` layout capture (Android)
+
+On Android a `<Modal>` is a dialog window of its own, outside the activity's view tree, so the screen capture does not see it. The SDK wraps `Modal` from `react-native` when it loads: each time a modal is shown, its dialog is laid out once nothing in it has changed for the screen's `CaptureLayoutDelay`, again after each change (a layout pass, a text change) once the same delay passes, and at once on a tap inside the modal while a layout is waiting. When `visible` turns false, by the back button or by your code, the modal stays on screen until a layout still waiting has been taken, for at most one second: a dialog can no longer be laid out once dismissed. `visible` turning true again during that wait cancels the close. A modal removed from the tree while shown cannot be held; its waiting layout is sent at once and may be lost. The layout carries the current screen's name; no screen view is logged for the modal. Your `onShow`, `ref` and other props reach `Modal` unchanged. Nothing to set up. iOS captures a presented modal by itself.
+
 ### 2. Manual Custom Dialog Tracking
 
 For custom dialog components, you can manually track events:
@@ -219,6 +223,8 @@ The following methods are added to the AcousticConnectRN interface:
 - `logDialogDismissEvent(dialogId: string, dismissReason: string): boolean`
 - `logDialogButtonClickEvent(dialogId: string, buttonText: string, buttonIndex: number): boolean`
 - `logDialogCustomEvent(dialogId: string, eventName: string, values: Record<string, string \| number \| boolean>): boolean`
+- `logModalLayout(viewTag: number): boolean`: lays out a `<Modal>`'s dialog (Android). The SDK calls it itself, see "`<Modal>` layout capture"; iOS returns `false`
+- `flushModalLayout(viewTag: number): Promise<boolean>`: before a `<Modal>` closes, sends its layout still waiting and resolves once it was taken (Android). The SDK calls it itself, see "`<Modal>` layout capture"; iOS resolves `false`
 
 ## Best Practices
 

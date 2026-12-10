@@ -24,7 +24,7 @@
     "IpPlaceholder": "N/A",
     "KillSwitchAsync": true,
     "KillSwitchDelay": 300,
-    "LibraryVersion": "11.1.17",
+    "LibraryVersion": "11.2.7",
     "LogFullRequestResponsePayloads": true,
     "MessageTypeHeader": "WorklightHit",
     "MessageTypes": "4,5",
@@ -37,6 +37,7 @@
     "TouchEventEnabled": false,
     "UseXpathId": false,
     "UseZindex": false,
+    "ViewTagForId": false,
     "WebViewDelay": "1000",
     "WebViewSetTagForId": false
 }

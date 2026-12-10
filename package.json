@@ -7,8 +7,7 @@
         "@prettier/plugin-xml": "^2.2.0",
         "fast-xml-parser": "^4.0.8",
         "prettier": "^2.7.1",
-        "prettier-plugin-java": "^1.6.2",
-        "react-native-acoustic-connect-beta": "^19.1.8"
+        "prettier-plugin-java": "^1.6.2"
     },
     "description": "React native plugin for Acoustic Connect",
     "devDependencies": {
@@ -32,7 +31,7 @@
         "react": "19.2.3",
         "react-native": "0.86.3",
         "react-native-builder-bob": "^0.37.0",
-        "react-native-nitro-modules": "^0.37.1",
+        "react-native-nitro-modules": "0.37.1",
         "react-test-renderer": "19.2.3",
         "release-it": "^19.0.2",
         "typescript": "5.0.4"
@@ -77,6 +76,7 @@
         "android/build.gradle",
         "android/gradle.properties",
         "android/CMakeLists.txt",
+        "android/consumer-rules.pro",
         "android/src",
         "!android/src/test/**",
         "android/config.gradle",
@@ -171,30 +171,32 @@
             "publish": true
         },
         "plugins": {
-            "@release-it/bumper": {},
+            "@release-it/bumper": {
+                
+            },
             "@release-it/conventional-changelog": {
                 "infile": "CHANGELOG.md",
                 "preset": {
                     "name": "conventionalcommits",
                     "types": [
                         {
-                            "section": "✨ Features",
+                            "section": "\u2728 Features",
                             "type": "feat"
                         },
                         {
-                            "section": "💨 Performance Improvements",
+                            "section": "\ud83d\udca8 Performance Improvements",
                             "type": "perf"
                         },
                         {
-                            "section": "🐛 Bug Fixes",
+                            "section": "\ud83d\udc1b Bug Fixes",
                             "type": "fix"
                         },
                         {
-                            "section": "🛠️ Dependency Upgrades",
+                            "section": "\ud83d\udee0\ufe0f Dependency Upgrades",
                             "type": "chore(deps)"
                         },
                         {
-                            "section": "📚 Documentation",
+                            "section": "\ud83d\udcda Documentation",
                             "type": "docs"
                         }
                     ]
@@ -227,7 +229,7 @@
     "source": "src/index",
     "summary": "react-native ios android tealeaf connect cxa wxca er enhanced-replay",
     "types": "./lib/typescript/src/index.d.ts",
-    "version": "19.1.8",
+    "version": "19.2.6",
     "workspaces": [
         "example",
         "Examples/bare-workflow"

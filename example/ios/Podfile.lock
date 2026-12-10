@@ -1,8 +1,8 @@
 PODS:
-  - AcousticConnectDebug (2.2.2):
-    - AcousticConnectDebug/Core (= 2.2.2)
-  - AcousticConnectDebug/Core (2.2.2)
-  - AcousticConnectRN (19.1.8):
+  - AcousticConnectDebug (2.3.9):
+    - AcousticConnectDebug/Core (= 2.3.9)
+  - AcousticConnectDebug/Core (2.3.9)
+  - AcousticConnectRN (19.2.6):
     - AcousticConnectDebug (>= 2.1.51)
     - hermes-engine
     - NitroModules
@@ -27,7 +27,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - AcousticConnectRN/UnitTests (19.1.8):
+  - AcousticConnectRN/UnitTests (19.2.6):
     - AcousticConnectDebug (>= 2.1.51)
     - hermes-engine
     - NitroModules
@@ -1983,7 +1983,7 @@ DEPENDENCIES:
   - Yoga (from `../../node_modules/react-native/ReactCommon/yoga`)
 
 SPEC REPOS:
-  trunk:
+  https://github.com/go-acoustic/PodSpecs.git:
     - AcousticConnectDebug
 
 EXTERNAL SOURCES:
@@ -2144,8 +2144,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/react-native/ReactCommon/yoga"
 
 SPEC CHECKSUMS:
-  AcousticConnectDebug: 2f894249606eee7e1192b1fe37c9da5fa16025f1
-  AcousticConnectRN: d4e59209e49a2cb04433704ab5542bd59939e356
+  AcousticConnectDebug: 1f39d911ff1d242dc6d2620417ce9d25928e2b6d
+  AcousticConnectRN: 8944a213b048ddc70dfd5823b16325be836d67be
   FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
   hermes-engine: 35975068890c71d4609534b47111140882468c3a
   NitroModules: 38f8754287858ff1294e43fd43f614a664e54050
@@ -2223,6 +2223,6 @@ SPEC CHECKSUMS:
   ReactNativeDependencies: 6738e602b46fd24aa453cd58267ec3bb8bf29d27
   Yoga: 18b74b3ade30bebc1904004dfaceae1dd02a330a
 
-PODFILE CHECKSUM: 7e93a8a002b709997b1a901664537b2e42451226
+PODFILE CHECKSUM: 43df280074da01594a1c1c75640e63d31407e7bc
 
 COCOAPODS: 1.16.2

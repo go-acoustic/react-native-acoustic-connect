@@ -29,10 +29,10 @@ These requirements apply to SDK **19.1** and later. If your app is on React Nati
 
 | Your app | SDK line | `react-native-nitro-modules` |
 | --- | --- | --- |
-| React Native 0.84 – 0.87, or Expo SDK 56 / 57 | **19.1.x** | exactly `0.37.1` |
+| React Native 0.84 – 0.87, or Expo SDK 56 / 57 | **19.2.x** (or **19.1.x**) | exactly `0.37.1` |
 | React Native 0.82 – 0.83, or Expo SDK 55 | **19.0.x** (latest `19.0.36`) | exactly `0.35.9` |
 
-React Native 0.84 – 0.86 work with either line; 0.87 needs 19.1.
+React Native 0.84 – 0.86 work with either line; 0.87 needs 19.1 or later.
 
 ### Upgrading from 19.0.x to 19.1
 
@@ -106,6 +106,7 @@ Field summary (see [API reference](#api-reference) for full semantics):
 | `AppKey` | _(required)_ | Your Connect application key. |
 | `PostMessageUrl` | _(required)_ | Collector endpoint URL. |
 | `KillSwitchUrl` | _(optional)_ | Kill-switch endpoint URL. |
+| `AutoStart` | `true` | `true`: the SDK starts by itself. `false`: nothing starts and nothing is sent until the app calls `enable()`, for consent-gated capture. See [Capture only after consent](#capture-only-after-consent-gdpr-pecr-ccpa). |
 | `useRelease` | `false` | Release vs. beta native SDKs. iOS: `true` selects the release AcousticConnect pod over the debug variant. Android: `false` resolves Connect from the GitHub-hosted beta Maven repository (betas are not published to Maven Central); `true` resolves from Maven Central only and rejects beta versions. If your `settings.gradle` sets `repositoriesMode` to `PREFER_SETTINGS`, project repositories are ignored, so add the beta repository there yourself — the build prints the exact entry. |
 | `iOSVersion` | `""` | Pin a specific iOS pod version; empty = newest in the supported range. |
 | `AndroidVersion` | `""` | Pin a specific Android Connect SDK version; empty = newest in the supported range. |
@@ -133,6 +134,26 @@ None of this touches files outside your project's `android/`/`ios/`
 directories, and re-running either command is safe. After install, run
 `npx acoustic-connect doctor` to validate the result — see
 [Setup CLI](#setup-cli-acoustic-connect) below.
+
+### Where the iOS Connect SDK is resolved from
+
+The iOS Connect SDK pods are published to the Acoustic spec repo,
+[`go-acoustic/PodSpecs`](https://github.com/go-acoustic/PodSpecs). CocoaPods
+trunk becomes read-only on 2 December 2026 and receives no later versions.
+A pod dependency cannot name its source, so list the repo near the top of
+`ios/Podfile`:
+
+```ruby
+source 'https://github.com/go-acoustic/PodSpecs.git'
+source 'https://cdn.cocoapods.org/'
+```
+
+Keep the CDN line. Declaring any source disables CocoaPods' implicit CDN
+default, and React Native's own pods resolve from the CDN. CocoaPods merges
+versions across sources, so versions that exist only on trunk still resolve.
+Without the PodSpecs line, existing installs keep working but cannot update
+to SDK versions released after 2 December 2026. Expo apps get both lines from
+the config plugin, see [Using with Expo SDK 56+](#using-with-expo-sdk-56).
 
 ### Where the Android Connect SDK is resolved from
 
@@ -325,9 +346,13 @@ During `expo prebuild` the plugin automatically:
   all three processes share the same pending store;
 - appends `ConnectNSE` and `ConnectNCE` targets to the generated `Podfile`,
   each linking the same Connect SDK pod as the app.
+- adds the Acoustic `go-acoustic/PodSpecs` spec repo as the first `source` in
+  the generated `Podfile`, plus the CocoaPods CDN when the Podfile declares no
+  sources, so the Connect SDK pods keep resolving after CocoaPods trunk
+  becomes read-only.
 
 Re-running `expo prebuild` — with or without `--clean` — is idempotent: no
-duplicate targets, entitlements, or Podfile entries.
+duplicate targets, entitlements, Podfile entries, or sources.
 
 The NCE renders notifications whose category matches
 `ACOUSTIC_RICH_NOTIFICATION` or `ACTIONABLE_NOTIFICATION` (the categories the
@@ -356,28 +381,68 @@ A working example — including a sample
 
 ### 1. Initialise the SDK
 
-The SDK **auto-initialises** at module load time using the values from
-`ConnectConfig.json`. For most apps there is no JS-side init code to write —
-just import the package and you're done:
+By default the SDK **starts by itself** with the values from
+`ConnectConfig.json`: when JavaScript first loads the module, or, with
+`PushEnabled: true` on iOS, as the app finishes launching. For most apps there
+is no JS-side init code to write — just import the package:
 
 ```ts
 // index.js
 import AcousticConnectRN from 'react-native-acoustic-connect'
-// SDK is already initialising on the main actor / main looper. No further
-// setup required.
+// The SDK is already starting. No further setup required.
 ```
 
-For consent-gated apps (GDPR, CCPA, COPPA), use the lifecycle pair:
+#### Capture only after consent (GDPR, PECR, CCPA)
+
+To capture nothing until the user opts in, set `AutoStart` to `false` in
+`ConnectConfig.json`, then rebuild the app (`pod install` on iOS; on Expo,
+`npx expo prebuild`):
+
+```json
+{
+  "Connect": {
+    "AutoStart": false
+  }
+}
+```
+
+The SDK then does not start on either platform until the app calls `enable()`.
+Nothing is captured or sent before that: no session, no launch message, no
+device identifier, no push registration.
 
 ```ts
 import AcousticConnectRN from 'react-native-acoustic-connect'
 
-// At app start, if you don't yet have user consent:
-AcousticConnectRN.disable()
-
-// Later, after the user opts in:
+// After the user opts in (and on every later launch, once consent is stored):
 AcousticConnectRN.enable()
+
+// When the user withdraws consent:
+AcousticConnectRN.disable()
 ```
+
+`AutoStart: false` is read on every launch, so the app must call `enable()` on
+each launch where it holds consent. After `disable()` the SDK stays off for the
+rest of the process — a return from the background or a JavaScript reload does
+not restart it — until the app calls `enable()` again.
+
+Do not rely on calling `disable()` at app start instead. With the default
+`AutoStart: true` the SDK is already running by the time your JavaScript runs,
+so data from the launch can be sent before `disable()` takes effect.
+
+> **Push on Android, after consent is withdrawn:** the Connect Android SDK's
+> push service starts the SDK by itself when an Acoustic push arrives, without
+> the app, and reports that the push was received. The bridge stops it again
+> the next time the app comes to the foreground. A device that never called `enable()` has no push token registered with
+> Connect, so this applies only after a user consented and then withdrew. To
+> stop those pushes, delete the device's Firebase token when consent is
+> withdrawn (`FirebaseMessaging.getInstance().deleteToken()`).
+
+> **Push with `AutoStart: false`, iOS:** a tap on a notification that launches
+> the app is not reported, and its action (for example, opening the URL of an
+> `OPEN_URL` push) does not run: iOS hands that tap only to a notification
+> delegate that exists when the app finishes launching, and the SDK installs
+> its delegate when it starts, at `enable()`. Taps that arrive after `enable()`
+> are handled as usual.
 
 `enable()` and `disable()` are both parameterless — all configuration comes
 from `ConnectConfig.json`. They're idempotent at the native layer; calling
@@ -475,19 +540,22 @@ for details.
 
 ### `AcousticConnectRN.enable(): boolean`
 
-Re-enables the SDK after a prior `disable()`. Reads all configuration from
-`ConnectConfig.json`. Returns `true` on accepted dispatch; `false` only when
-the platform can't satisfy a precondition (e.g. Android without an
-`Application` context yet). Idempotent — the native SDK short-circuits if it's
-already running.
+Starts the SDK, or restarts it after a prior `disable()`. Reads all
+configuration from `ConnectConfig.json`. Returns `true` on accepted dispatch;
+`false` only when the platform can't satisfy a precondition (e.g. Android
+without an `Application` context yet). Idempotent — the native SDK
+short-circuits if it's already running.
 
-> The SDK also auto-initialises at module load using the same configuration,
-> so you typically don't need to call `enable()` at all. The method exists to
-> pair with `disable()` for opt-out / consent flows.
+> With the default `AutoStart: true` the SDK starts by itself, so you
+> typically don't need to call `enable()` at all. With `AutoStart: false` the
+> SDK starts only here. See
+> [Capture only after consent](#capture-only-after-consent-gdpr-pecr-ccpa).
 
 ### `AcousticConnectRN.disable(): boolean`
 
 Stops data capture, flushes pending messages, releases push state. Idempotent.
+The SDK then stays off for the rest of the process, including after a return
+from the background or a JavaScript reload, until the app calls `enable()`.
 
 ### `AcousticConnectRN.logSignal(values, level): boolean`
 

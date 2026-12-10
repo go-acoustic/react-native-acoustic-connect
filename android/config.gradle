@@ -255,7 +255,12 @@ def updateAdvConfig(mp, json) {
         [path: "$mp/src/main/assets/TealeafAdvancedConfig.json", readBySdk: false],
         [path: "$mp/src/main/assets/ConnectAdvancedConfig.json", readBySdk: true],
     ]
-    def overrides = [:]
+    // The bridge's default where it differs from the native SDK's. The release build copies
+    // the native SDK's advanced-config files into the published package, which sets it back
+    // to true whatever this repo's assets say. With every touch handed to the SDK, each
+    // gesture would then post a screen view named after a react-native-screens fragment.
+    // A value in ConnectConfig.json's Connect block replaces it below.
+    def overrides = [EnableFragmentLifeCycleListener: false]
 
     json.each { key, value ->
         if(key != "Connect"){ return }

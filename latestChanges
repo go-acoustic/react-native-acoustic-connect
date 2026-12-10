@@ -1,57 +1,52 @@
-19.1 — React Native 0.84 to 0.87
+19.2 — React Native 0.84 to 0.87
 
-Breaking changes
+For changes in 19.1.x and 19.0.x, see the release notes of the latest release of each.
 
-- React Native 0.82 and 0.83 are no longer supported. Apps on those versions should stay on the latest 19.0.x release. The Nitro version this release requires cannot build against React Native 0.83's iOS target, so the minimum is now 0.84
-- Expo SDK 55 is no longer supported, because it ships React Native 0.83. Use Expo SDK 56 or 57, or stay on SDK 19.0.x
-- `react-native-nitro-modules` must now be exactly `0.37.1` (19.0.x required `0.35.9`). Upgrade it together with the SDK — a mismatched Nitro version stops the SDK from starting
-- Android: the SDK now requires Connect Android SDK 11.1 or newer (the supported range is `[11.1.16-beta, 12.0.0)`), because the bridge uses Connect APIs added in 11.1 and relies on the Android fixes below. With the default config the app picks it up automatically; with `useRelease: true` the app uses Maven Central releases only, so it needs the 11.1 release there
-- iOS: the SDK now requires Connect iOS SDK 2.1.51 or newer (the pod floor was 2.1.13). 2.1.51 is the first build with all the iOS fixes below; newer 2.1.x and 2.2.x builds also satisfy it
-- The package now requires Node 20.19.4 or newer (it was 20.0.0)
+New features
 
-New
-
-- React Native 0.87 support, alongside 0.84, 0.85 and 0.86. Every supported version was verified on a freshly created app: install, native build on iOS and Android, and the SDK actually starting and delivering an event on both platforms
-- React Native 0.87 needs Node 22.13 or newer; React Native 0.84 to 0.86 still accept Node 20.19.4 or newer
-
-Upgrading from 19.0.x
-
-- No JavaScript API changed, so your app code stays as it is
-- Move to React Native 0.84 or newer and React 19.2.3 or newer (on Expo, SDK 56 or newer), and Node 20.19.4 or newer
-- If you pin `Connect.AndroidVersion`, pin 11.1.16-beta or newer; a pin below that now fails at configuration time. Beta versions are on the GitHub-hosted repository only, so with `useRelease: true` pin a Maven Central 11.1 release in that range instead. If you pin `Connect.iOSVersion`, pin 2.1.51 or newer
-- Install both packages together: `npm install react-native-acoustic-connect@^19.1.1 react-native-nitro-modules@0.37.1`
-- Then run `pod install` in `ios/` (on Expo, re-run `npx expo prebuild`)
-
-Sample apps
-
-- All three sample apps now build on React Native 0.86.3 with React 19.2.3, and the Expo sample targets Expo SDK 57
+- New `ConnectConfig.json` setting `AutoStart`, for apps that must capture nothing until the user consents. With `"AutoStart": false` the SDK does not start on either platform until the app calls `enable()`: nothing is captured or sent before that, no launch message, no device identifier and no push registration. `disable()` stops it again when consent is withdrawn, and it stays off for the rest of the process, including across a JavaScript reload, until the app calls `enable()`. The default, `true`, keeps today's behaviour. Calling `disable()` at app start is not a substitute: with `AutoStart: true` the SDK is already running before JavaScript does. On iOS with `AutoStart: false`, a notification tap that launches the app before `enable()` is not reported and its action does not run. On Android with push on, a push that arrives after consent is withdrawn still starts the SDK in Connect's push service, which reports the push as received; the bridge stops it again when the app returns to the foreground. Delete the device's Firebase token on withdrawal to stop those pushes. See the README section "Capture only after consent"
+- Tested on iOS 27.0 and Android 17 (API 37): 19.2.1 passed the end-to-end regression on an iOS 27.0 simulator and an Android 17 emulator with no SDK code change. See Migration notes for the iOS 27 requirement
+- iOS, CocoaPods: new Connect iOS SDK versions are published to the Acoustic spec repo, https://github.com/go-acoustic/PodSpecs. CocoaPods trunk becomes read-only on December 2, 2026. In a bare-workflow app, add this spec repo to the Podfile (see Migration notes). On Expo, the config plugin adds it as the first source in the generated Podfile during `npx expo prebuild`. If the Podfile names no source, the plugin also adds the CocoaPods CDN
 
 Bug fixes
 
-- Android: the app now resolves the Connect Android SDK from the same repository as the bridge. Connect betas are published only to a GitHub-hosted Maven repository, which the bridge's own build used but the app's did not, so with the default config an app packaged the newest Maven Central release while the bridge was compiled against a newer beta. On 19.1 that crashed the app with `NoSuchMethodError` when a dialog opened, and logged one on every screen change. `useRelease` now selects the source for both: `false` (the default) uses the beta repository, `true` uses Maven Central releases only, so it needs a Connect Android 11.1 release there
-- Android: tap and text-input capture no longer looks up the touched view on the JavaScript thread. React Native's renderer requires that lookup on the UI thread, so debug builds logged an `Expected to run on UI thread!` assertion on every tap, and the lookup raced the renderer while it updated its views. The lookup now runs on the UI thread, and a view removed before it runs is skipped
-- Android: `Connect.AndroidVersion` pins now hold. Previously, with push enabled, a pin could be overridden to the newest version in range. A pin outside the supported range now fails at configuration time, with the range in the message
-- Android: the postinstall step no longer appends a second `apply from: .../config.gradle` line to `android/app/build.gradle` when the app already applies it
-- iOS: screen capture now resolves the react-native-screens screen on display instead of React Native's root view controller. Launch and explicit layout captures no longer send a duplicate, self-referencing screen view. One case remains: switching to a tab that hosts a nested stack still sends one extra screen view
-- iOS (arrives with Connect iOS SDK 2.1.49 or newer): while an `Alert.alert` was on screen and screenshots were on, the current screen was posted again about every 0.6 seconds, as a self-referencing screen view with a layout, until the alert closed. That no longer happens. The view controller React Native uses to host an alert is no longer logged as a screen, and the alert is now reported like a native alert: an UNLOAD of the screen, then an alert screen view while it is shown
-- iOS, debug builds (arrives with Connect iOS SDK 2.1.51 or newer): React Native's dev loading banner, shown on every Metro refresh, is no longer logged as a screen. Each refresh used to post a self-referencing screen view, a layout and an UNLOAD
-- Android (arrives with Connect Android SDK 11.1.11-beta or newer): a signal logged on a screen whose capture is off is now sent at once, instead of waiting until the user opens another captured screen
-- Android (arrives with Connect Android SDK 11.1.13-beta or newer): returning to a screen after visiting one whose capture is off now logs the return screen view. It used to be dropped as a duplicate of that screen's earlier visit
-- Android (arrives with Connect Android SDK 11.1.16-beta or newer): a password field (`TextInput` with `secureTextEntry`) is now captured as one dot per character. Its typed text used to reach the collector in text-change events
-- iOS (arrives with Connect iOS SDK 2.1.46 or newer): with `NumberOfWebViews` set, layouts are now captured for screens that do not contain a WebView. Before, the setting stopped layout capture for those screens, so apps that set it can see more layout messages. Screens with a WebView still capture the layout after the page loads. `CaptureLayoutOn: 0` still turns layout capture off
-- iOS (same SDK version): an app's own inherited `webView(_:didFinish:)` and similar delegate callbacks are no longer swallowed by the SDK
+- With `AutoStart: false`, or after `disable()`, the screen on display when the app calls `enable()` is now captured under its route name: a screen view and a layout of that screen. Before, Android posted it only under the activity's name, and iOS posted nothing for it until the user navigated. Android still posts a screen view and a layout named after the activity first, then the route. Calling `enable()` while the SDK is already running captures nothing extra
+- Android: the `ConnectConfig.json` the package creates now always pins a Connect Android version inside the supported range. If an Android build fails at configuration with "outside the supported Connect Android range", set `Connect.AndroidVersion` to `""` (the newest version in range) or to a version inside the supported range
+- iOS: tapping a push notification while the app is not running now runs its action, for example opening the URL of an `OPEN_URL` push, and the tap is reported to Connect. Before, the app opened but the action was lost, in both `automatic` and `manual` push modes, because the SDK only started when JavaScript loaded, after iOS had already delivered the tap. With `PushEnabled: true` the SDK now starts as the app finishes launching, before JavaScript runs; with push off it still starts when JavaScript loads. Calling `disable()` from JavaScript still turns it off
+- iOS: `logExceptionEvent` now posts the error. The exception message used to carry only `unhandled`, because the bridge reported the error with no exception, so its message and stack were lost. It is now named `React Plugin`, as on Android, with the message as its `description`; the message and the JavaScript stack are also in its `data`, as `message` and `stacktrace`
+- Android: navigating between screens now posts an UNLOAD of the screen left, and the next screen's LOAD names it as referrer, as on iOS. Before, no UNLOAD was posted, and after any `logScreenViewContextLoad` call with a referrer every later screen was posted with that referrer. `logScreenViewContextLoad` and `logScreenViewContextUnload` with a null name now post nothing, as on iOS; they used to post a screen named `null`
+- Android: with `captureKeyboardEvents` on, a layout of the screen is now captured when the keyboard hides, so what was typed reaches a layout, masked as configured. Android used to capture a layout only on a screen change or a return to the foreground. New `captureLayout` API: a layout of the current screen with no screen view
+- A tap is now reported for the control the app named, not the view under the finger. A tap on a button's label used to post the label's text view with no id; the click now names the nearest view above it with an `id`, `nativeID` or `testID` (in that order), with that view's own tag. On iOS the identified click used to post nothing at all, because the bridge passed no view; it now does. A tap on a control with no id is left to the SDK's own capture, as before
+- Android: a React Native `<Modal>` is now captured. It is a dialog window of its own, outside the activity's view tree, so it used to post no layout and none of its text, only taps on its controls. The SDK now wraps `Modal` from `react-native` and lays out the modal's dialog once it is shown and has not changed for the screen's `CaptureLayoutDelay`, again after each change once the same delay passes, and at once on a tap inside it while a layout is waiting. When `visible` turns false (the back button or the app), the modal stays shown until a layout still waiting was taken, for at most one second. The layout carries the current screen's name; the modal logs no screen view. The app's own `onShow`, `ref` and other props are passed on unchanged. New bridge methods `logModalLayout(viewTag)` and `flushModalLayout(viewTag)`, called by the SDK; on iOS, which already captures modals, they do nothing and return `false`
+- Android: controls are now posted with their `testID` as id. A React Native view's Android id is its React tag, a number that names no resource, so every control was posted with that number and a replay could not tell controls apart; `MaskIdList` entries naming a `testID` did not match the id either. The bridge now turns on the Connect Android SDK's `ViewTagForId` setting, which reads the `testID` React Native keeps on the view. Needs Connect Android SDK 11.1.23-beta or newer, the first build with that setting; an older one ignores it and keeps the React tag
+- Android: long presses, double taps, swipes and pinches are now captured, as on iOS. The Connect Android SDK detects gestures only from the touches an activity hands it, which a React Native app never did, so Android posted no gesture at all. The bridge now hands it every touch of the app's activity, with no change to app code. An app that already calls `Connect.dispatchTouchEvent` from its own `MainActivity` should remove that call, or each gesture is posted twice. Each tap is now also posted as a `tap` gesture beside its click, as in a native Android app, and a fling over a list is posted as a swipe. `EnableFragmentLifeCycleListener` now defaults to `false`, applied when the app builds, so a gesture no longer posts a screen view named after the react-native-screens fragment a screen lives in; set it to `true` in `ConnectConfig.json` to get those back. A text field now posts its focus and keyboard messages once, from the Connect Android SDK's own focus listener, as in a native app; the keyboard messages now name a `KeyboardView`. Touches inside a `<Modal>` are not handed on yet
+- Android: an app built with `minifyEnabled true` no longer needs keep rules of its own for this SDK. The package now ships them as consumer rules, for the bridge and the Connect Android SDK, and R8 applies them to the app. Before, a minified release without hand-written rules crashed at startup with a `ClassNotFoundException` on the bridge class, or with an `OutOfMemoryError` once only the bridge was kept. Rules already in the app's `proguard-rules.pro` can stay. This was tested with push off; with `PushEnabled: true`, check push registration in a minified build
+- Android: a `TextInput` now keeps firing `onFocus`, `onBlur` and `onEndEditing` after the user taps it. The first tap on a field replaced React Native's own focus listener with the SDK's, so those props never fired again for that field and a later `focus()` call from JavaScript did nothing. Apps that validate on blur or save at the end of editing were affected. The SDK now adds its listener beside React Native's
 
+Migration notes
 
-Earlier releases
+- No existing JavaScript API changed, so your app code stays as it is; one API was added: `captureLayout` (see Bug fixes)
+- Bare workflow, iOS: add `source 'https://github.com/go-acoustic/PodSpecs.git'` and `source 'https://cdn.cocoapods.org/'` at the top of `ios/Podfile`, so CocoaPods can find Connect iOS SDK versions released after December 2, 2026. Keep the CDN line: declaring any source turns off the CocoaPods default
+- Then run `pod install` in `ios/` (on Expo, re-run `npx expo prebuild`)
+- iOS 27: apps built with the iOS 27 SDK (Xcode 27) must adopt the UIKit scene life cycle, or they fail to launch on iOS 27. This is an Apple requirement. The bare-workflow and Expo samples show how (see Sample apps)
 
-- For changes in 19.0.x, see the release notes of the latest 19.0.x release
+Sample apps
 
+- Bare-workflow and Expo samples, Android: the tab bar now stays above the strip at the bottom of the screen that Android keeps for its home gesture. On some large screens Android reports no inset for that strip, so a tap on a tab could reach the launcher as the start of a home gesture instead of switching tabs. The tab bar now keeps at least 32 dp below its tabs on Android, so on Android 14 and older the bare-workflow sample shows a little extra space under them
+- Bare-workflow sample, Android: the app no longer crashes when it is reopened after Android stopped it in the background, for example after a permission was revoked in Settings
+- Bare-workflow and Expo samples, iOS: the apps now adopt the UIKit scene life cycle, so they are set up to launch on iOS 27 when built with Xcode 27. The bare-workflow sample has a `SceneDelegate`. The Expo sample's config plugin, `plugins/withSceneLifecycle.js`, declares Expo's scene delegate and adapts `AppDelegate.swift` on each `npx expo prebuild`. The prebuild stops if `AppDelegate.swift` no longer matches the Expo 57 template
+- Bare-workflow sample, iOS: the app now builds with Xcode 27. Its Podfile raises CocoaPods resource bundles set below iOS 15.1 (for example, AsyncStorage's, at 13.4) to 15.1
+- The sample apps' Verification screen has a new card, "Masking applies value, id and password rules": an address with and without a label, a card number matched by an id rule, an email and a password field, a field to type into, and a button whose text a masking rule matches. Each sample's ConnectConfig.example.json gains the id rule for the card number
+- The sample apps' Verification screen has a new card, "A tapped text field keeps its focus events": a text field, a counter of its focus, blur and end-of-editing events, and a button that moves focus to a second field, which show whether a tap on a field still lets React Native report its focus changes
+- The sample apps read `AutoStart` from their `ConnectConfig.json`. With `"AutoStart": false` they do not call `enable()` at launch: the Verification screen's capture card shows that consent is pending, and its Enable SDK button starts capture. Each sample's ConnectConfig.example.json gains `"AutoStart": true`
+- The sample apps' Showcase screen has a new Gestures card that opens a Gestures screen: long press, double tap, swipe and pinch targets and a scrollable list, with a line showing the last gesture recognised. The targets use plain React Native handling and no SDK calls, so what the SDK posts for them is what it captures by itself
 
-Our environment for this release:
+Our environment for this release
 
 - Xcode 26.4.1
 - MacOS 26.3
-- iOS 15.1 to 26.x
+- iOS 15.1 to 26.x; also tested on iOS 27.0 (simulator, run with Xcode 27)
+- Android 8.0 (API 26) to 16 (API 36); also tested on Android 17 (API 37, emulator)
 - Supported architectures:
 	- simulator
 		- arm64
@@ -59,8 +54,8 @@ Our environment for this release:
 	- device
 		- arm64
 
-
-Known Issues
+Known issues
 
 - After iOS 13, library no longer supports iPad because of Apple changes in iPad OS.
+- With the placeholder App Group (`YOUR_APP_GROUP_ID_HERE`) in the example config, the bare-workflow sample stays on its boot spinner on iOS 27 when built with Xcode 27. Set a valid App Group ID to boot. The same placeholder build boots on iOS 26.4
 - Dual sim features are in beta. Example information using multiple carriers.

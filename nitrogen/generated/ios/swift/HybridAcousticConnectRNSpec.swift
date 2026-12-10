@@ -33,10 +33,13 @@ public protocol HybridAcousticConnectRNSpec_protocol: HybridObject {
   func logScreenViewContextLoad(logicalPageName: Variant_NullType_String?, referrer: Variant_NullType_String?) throws -> Bool
   func logScreenViewContextUnload(logicalPageName: Variant_NullType_String?, referrer: Variant_NullType_String?) throws -> Bool
   func logScreenLayout(name: String, delay: Double) throws -> Bool
+  func captureLayout(name: String, delay: Double) throws -> Bool
   func logDialogShowEvent(dialogId: String, dialogTitle: String, dialogType: String) throws -> Bool
   func logDialogDismissEvent(dialogId: String, dismissReason: String) throws -> Bool
   func logDialogButtonClickEvent(dialogId: String, buttonText: String, buttonIndex: Double) throws -> Bool
   func logDialogCustomEvent(dialogId: String, eventName: String, values: Dictionary<String, Variant_Bool_String_Double>) throws -> Bool
+  func logModalLayout(viewTag: Double) throws -> Bool
+  func flushModalLayout(viewTag: Double) throws -> Promise<Bool>
   func logIdentity(identifierName: String, identifierValue: String, signalType: String?, additionalParameters: Dictionary<String, String>?) throws -> Promise<Bool>
   func pushDidRegisterWithToken(deviceToken: ArrayBuffer) throws -> Promise<Bool>
   func pushDidFailToRegister(error: PushErrorInfo) throws -> Promise<Bool>

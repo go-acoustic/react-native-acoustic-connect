@@ -270,6 +270,18 @@ export interface AcousticConnectRN extends HybridObject<{ ios: 'swift', android:
      *   not here.
      */
     logScreenLayout(name: string, delay: number): boolean
+    /**
+     * Captures a layout of the screen on display, and nothing else: no screen
+     * view and no resume. `logScreenLayout` on Android also resumes capture
+     * and logs a LOAD, which is right for a navigation but not for capturing
+     * the same screen again after the user typed into it.
+     *
+     * @param name  Screen name to associate with the capture.
+     * @param delay Milliseconds, as for `logScreenLayout`; negative means the
+     *   configured `CaptureLayoutDelay`.
+     * @returns As for `logScreenLayout`.
+     */
+    captureLayout(name: string, delay: number): boolean
     // New dialog event handling methods
     logDialogShowEvent(dialogId: string, dialogTitle: string, dialogType: string): boolean
     logDialogDismissEvent(dialogId: string, dismissReason: string): boolean
@@ -282,6 +294,49 @@ export interface AcousticConnectRN extends HybridObject<{ ios: 'swift', android:
      * values only.
      */
     logDialogCustomEvent(dialogId: string, eventName: string, values: Record<string, string | number | boolean>): boolean
+
+    /**
+     * Captures the layout of a React Native `<Modal>` that has just been shown.
+     *
+     * The SDK calls this itself from every `<Modal>`'s `onShow` on Android; an
+     * app does not need to. A `<Modal>` is a dialog window of its own on
+     * Android, outside the activity's view tree, so the screen capture never
+     * sees it.
+     *
+     * Android lays the modal's dialog out once it has been on screen for the
+     * screen's `CaptureLayoutDelay` with no change, and again after each change
+     * (a layout pass, a tap, typed text) once the same delay passes with no
+     * further change. A tap inside the modal sends a layout still waiting at
+     * once, as the tap may close it. The layout carries the current screen's
+     * name, and no screen view is logged for the modal.
+     *
+     * iOS captures a presented modal by itself, so this is a no-op there and
+     * returns `false`.
+     *
+     * @param viewTag React tag of the modal's native host view.
+     * @returns `true` once the request was handed to the UI thread (Android),
+     *   `false` while the SDK is disabled, without a React context, and on iOS.
+     *   It does not report whether the tag resolved to a modal.
+     */
+    logModalLayout(viewTag: number): boolean
+
+    /**
+     * Called before a `<Modal>` closes, so a layout still waiting is not lost.
+     *
+     * Android sends the modal's layout still waiting, and resolves once every
+     * layout of the modal has been taken: a dialog can no longer be laid out
+     * once dismissed. The JS `Modal` wrapper holds the close until this
+     * resolves, for at most {@link MODAL_CLOSE_WAIT_MS}.
+     *
+     * iOS captures a presented modal by itself, so this resolves `false` at
+     * once there.
+     *
+     * @param viewTag React tag of the modal's native host view.
+     * @returns Resolves `true` when the close waited for a layout; `false` when
+     *   nothing was waiting, the SDK is disabled, without a React context, for
+     *   a tag that is not a modal laid out by {@link logModalLayout}, and on iOS.
+     */
+    flushModalLayout(viewTag: number): Promise<boolean>
 
     /**
      * Logs a user identity so the current device/session can be associated with

@@ -57,6 +57,7 @@ android {
     minSdkVersion getExtOrIntegerDefault("minSdkVersion")
     targetSdkVersion getExtOrIntegerDefault("targetSdkVersion")
     buildConfigField "boolean", "IS_NEW_ARCHITECTURE_ENABLED", isNewArchitectureEnabled().toString()
+    consumerProguardFiles "consumer-rules.pro"
 
     externalNativeBuild {
       cmake {
@@ -182,8 +183,20 @@ def acousticUseRelease = (acousticConfig.Connect?.useRelease ?: false).toString(
 def acousticVersionPin = (acousticConfig.Connect?.AndroidVersion ?: '').trim()
 def acousticVersion = acousticVersionPin.isEmpty() ? '+' : acousticVersionPin
 def acousticArtifact = acousticPushEnabled ? 'connect-push-fcm' : 'connect'
+// `AutoStart` absent or null keeps the bridge starting the SDK itself; any
+// value not read as true leaves it off until the app calls `enable()`.
+def acousticAutoStartRaw = acousticConfig.Connect?.AutoStart
+def acousticAutoStart = acousticAutoStartRaw == null ? true
+  : acousticAutoStartRaw instanceof Number ? acousticAutoStartRaw == 1
+  : ['true', 'yes', '1'].contains(acousticAutoStartRaw.toString().trim().toLowerCase())
 
-println "AcousticConnectRN: PushEnabled=$acousticPushEnabled, useRelease=$acousticUseRelease, artifact=io.github.go-acoustic:$acousticArtifact:$acousticVersion"
+android {
+  defaultConfig {
+    buildConfigField "boolean", "AUTO_START", acousticAutoStart.toString()
+  }
+}
+
+println "AcousticConnectRN: PushEnabled=$acousticPushEnabled, AutoStart=$acousticAutoStart, useRelease=$acousticUseRelease, artifact=io.github.go-acoustic:$acousticArtifact:$acousticVersion"
 
 // The supported Connect Android range — the same bounds as the `strictly`
 // constraints below. Checked up front because the constraint cannot reject a

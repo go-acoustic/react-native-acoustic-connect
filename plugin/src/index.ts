@@ -14,6 +14,7 @@ import {
   withConnectAndroidGoogleServicesMatch,
 } from './withConnectAndroidConfig'
 import { withConnectIosSigning } from './withConnectIosSigning'
+import { withConnectPodSources } from './withConnectPodSources'
 
 /**
  * Expo Config Plugin for react-native-acoustic-connect.
@@ -59,11 +60,14 @@ const withAcousticConnect: ConfigPlugin<ConnectPluginProps | void> = (
   //    sections the NCE mod relies on.
   //  - withConnectIosSigning must follow both so the ConnectNSE/ConnectNCE
   //    targets exist before it stamps DEVELOPMENT_TEAM onto them.
+  //  - withConnectPodSources only touches the Podfile's `source` lines and is
+  //    independent of the others.
   // The Android mods are independent of that ordering.
   const mods: Array<ConfigPlugin<ConnectPluginProps>> = [
     withConnectNSE,
     withConnectNCE,
     withConnectIosSigning,
+    withConnectPodSources,
     withConnectAndroidConfig,
     withConnectAndroidGoogleServicesMatch,
   ]
@@ -76,6 +80,7 @@ export {
   withConnectNSE,
   withConnectNCE,
   withConnectIosSigning,
+  withConnectPodSources,
   withConnectAndroidConfig,
   withConnectAndroidGoogleServicesMatch,
 }

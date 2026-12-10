@@ -1,4 +1,4 @@
-// Copyright (C) 2025 Acoustic, L.P. All rights reserved.
+// Copyright (C) 2025, 2026 Acoustic, L.P. All rights reserved.
 //
 // NOTICE: This file contains material that is confidential and proprietary to
 // Acoustic, L.P. and/or other developers. No license is granted under any intellectual or
@@ -134,20 +134,107 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// JS cannot reach a bridge method before the constructor returns.
     private let consumerSuppliedAutoLayout: Bool
 
-    // Constructor — auto-inits the SDK from `ConnectConfig.json`. Matches the
-    // pre-existing auto-init behaviour; consumers that need consent-gated init can call
-    // `disable()` immediately and `enable()` once they have permission.
+    private static let lastScreenNameLock = NSLock()
+    nonisolated(unsafe) private static var storedLastScreenName: String?
+
+    private static var lastScreenName: String? {
+        get {
+            lastScreenNameLock.lock()
+            defer { lastScreenNameLock.unlock() }
+            return storedLastScreenName
+        }
+        set {
+            lastScreenNameLock.lock()
+            defer { lastScreenNameLock.unlock() }
+            storedLastScreenName = newValue
+        }
+    }
+
+    // Constructor — auto-inits the SDK from `ConnectConfig.json` unless
+    // `AutoStart` is false, or the app's last call in this process was
+    // `disable()`. With `AutoStart: false` the SDK starts only at `enable()`.
+    //
+    // With push on, the SDK was already enabled at app launch (see
+    // `enableAtLaunchIfPushEnabled()`), so this is then a no-op.
     override init() {
         self.consumerSuppliedAutoLayout =
             ConnectRNParsing.suppliesAutoLayout(Self.parseConnectConfigJSON() ?? [:])
 
         super.init()
 
-        Task { @MainActor [weak self] in
-            self?.load()
+        Task { @MainActor in
+            guard HybridAcousticConnectRN.startAllowed else {
+                bridgeLog.info("SDK not started: waiting for enable() (AutoStart is false, or disable() was called).")
+                return
+            }
+            HybridAcousticConnectRN.loadIfNeeded()
         }
 
         bridgeLog.info("HybridAcousticConnectRN constructed; load() dispatched on main actor.")
+    }
+
+    private static let configAutoStart =
+        ConnectRNParsing.parseAutoStart(parseConnectConfigJSON()?["AutoStart"])
+
+    private static let appStartChoiceLock = NSLock()
+    /// The app's last `enable()` (`true`) or `disable()` (`false`) in this
+    /// process; `nil` until it calls either. A JS reload constructs a new
+    /// hybrid, which must not undo the app's choice.
+    nonisolated(unsafe) private static var appStartChoice: Bool?
+
+    /// Whether the SDK may run: `AutoStart` until the app calls `enable()` or
+    /// `disable()`. While false, no bridge method calls into the SDK: a call
+    /// into an SDK never enabled creates a session and a device id.
+    static var startAllowed: Bool {
+        appStartChoiceLock.lock()
+        defer { appStartChoiceLock.unlock() }
+        return appStartChoice ?? configAutoStart
+    }
+
+    private static func recordAppStartChoice(_ choice: Bool) {
+        appStartChoiceLock.lock()
+        defer { appStartChoiceLock.unlock() }
+        appStartChoice = choice
+    }
+
+    /// Set once `load()` has enabled the SDK in this process. Together with
+    /// `ConnectSDK.shared.isEnabled` it tells `loadIfNeeded()` that the work
+    /// is already done: a JS reload constructs a new hybrid, and `enable()`
+    /// from JS re-runs the load, neither of which should re-apply the config
+    /// on top of a running SDK. After `disable()` the SDK reports not
+    /// enabled, so a later load still re-initialises it.
+    @MainActor private static var loadedInProcess = false
+
+    /// Enables the SDK at app launch when push is on.
+    ///
+    /// The iOS SDK installs its `UNUserNotificationCenter` delegate inside
+    /// `enable()`, and iOS hands a cold-start notification tap only to a
+    /// delegate that exists when the app finishes launching. Enabling from
+    /// the hybrid's constructor waits for the JS bundle, which is too late:
+    /// the tap is dropped and OPEN_URL / OPEN_DIALER never run. In manual
+    /// mode the app forwards the tap itself, and `ConnectSDK.shared.push`
+    /// throws until the SDK is enabled. Both need the SDK enabled before
+    /// launch completes.
+    ///
+    /// Called from `AcousticConnectRNLaunch` on
+    /// `UIApplication.didFinishLaunchingNotification`, which UIKit posts
+    /// before it delivers the notification response. Push off keeps the
+    /// existing timing: the SDK is enabled when JS first loads the module.
+    @MainActor
+    static func enableAtLaunchIfPushEnabled() {
+        guard let connectData = parseConnectConfigJSON(),
+              ConnectRNParsing.enablesAtLaunch(from: connectData) else { return }
+        bridgeLog.info("Push is on: enabling the SDK at app launch so a cold-start notification tap reaches it.")
+        load()
+    }
+
+    @MainActor
+    static func loadIfNeeded() {
+        if loadedInProcess && ConnectSDK.shared.isEnabled {
+            bridgeLog.info("SDK already enabled in this process; load() skipped.")
+            return
+        }
+        load()
     }
 
     // `load()` calls into the MainActor-isolated `ConnectSDK.shared` API.
@@ -155,8 +242,8 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     // without an inner dispatch, and it makes the contract explicit for any
     // future caller.
     @MainActor
-    func load() {
-        let connectData = Self.parseConnectConfigJSON()
+    static func load() {
+        let connectData = parseConnectConfigJSON()
 
         guard let connectData = connectData else {
             configLog.error("AcousticConnectRNConfig.bundle missing or unreadable. SDK not initialised. Verify ConnectConfig.json at your project root and re-run `pod install`.")
@@ -213,7 +300,8 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
         // Apply remaining programmatic overrides (everything other than the
         // two enable parameters) AFTER enable — matches the order in the SDK's
         // own ConnectSDK.shared.enable(with:) implementation.
-        self.applyConnectConfig(connectData)
+        applyConnectConfig(connectData)
+        loadedInProcess = true
 
         bridgeLog.info("SDK initialised: appKey length=\(appKey.count), push=\(pushConfig.modeDescription, privacy: .public), isReactNative=true, wrapNavigationContainer=true")
     }
@@ -241,7 +329,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// a fully-initialised SDK. AppKey and PostMessageUrl are skipped here —
     /// they're passed to enable directly because the SDK's bundle-read
     /// short-circuits `tempConfigDict` for those two specifically.
-    private func applyConnectConfig(_ connectData: [String: Any]) {
+    private static func applyConnectConfig(_ connectData: [String: Any]) {
         let eocoreKeys = [
             "CachingLevel", "DoPostAppComesFromBackground", "DoPostAppGoesToBackground", "DoPostAppGoesToClose",
             "DoPostAppIsLaunched", "DoPostOnIntervals", "DynamicConfigurationEnabled", "HasToPersistLocalCache",
@@ -286,6 +374,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
         let handledElsewhere: Set<String> = [
             "AppKey", "PostMessageUrl",                             // load() -> enable(with:)
             "useRelease",                                           // load() -> verbose native logging
+            "AutoStart",                                            // init / enablesAtLaunch
             "PushEnabled", "iOSPushMode", "iOSAppGroupIdentifier",  // ConnectRNParsing.resolvePushConfig
             "iOSDevelopmentTeam",                                   // install-time signing (podspec / Expo plugin)
             "iOSVersion", "AndroidVersion",                         // install-time (podspec / gradle)
@@ -323,11 +412,63 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
 
     /// Re-enables the Connect SDK after a prior `disable()`. All configuration
     /// comes from `ConnectConfig.json` — re-runs `load()` on the main actor,
-    /// which the native SDK no-ops if it's already enabled.
+    /// which the native SDK no-ops if it's already enabled. When the SDK was
+    /// off, the screen on display is captured once its session starts.
     func enable() throws -> Bool {
         bridgeLog.info("enable() called from JS.")
-        Task { @MainActor [weak self] in self?.load() }
+        Self.recordAppStartChoice(true)
+        let suppliesAutoLayout = consumerSuppliedAutoLayout
+        Task { @MainActor in
+            guard HybridAcousticConnectRN.startAllowed else { return }
+            if !(HybridAcousticConnectRN.loadedInProcess && ConnectSDK.shared.isEnabled) {
+                HybridAcousticConnectRN.captureScreenWhenSessionStarts(suppliesAutoLayout: suppliesAutoLayout)
+            }
+            HybridAcousticConnectRN.loadIfNeeded()
+        }
         return true
+    }
+
+    // Connect iOS SDK internal notification (no public constant), posted once the kill switch starts the session.
+    private static let sdkDidEnable = Notification.Name("TLF_Framework_DidEnable")
+
+    @MainActor private static var sessionStartObserver: NSObjectProtocol?
+    @MainActor private static var sessionStartGeneration = 0
+
+    @MainActor
+    private static func stopWaitingForSessionStart() {
+        if let observer = sessionStartObserver {
+            NotificationCenter.default.removeObserver(observer)
+            sessionStartObserver = nil
+        }
+    }
+
+    // Waits for TLF_Framework_DidEnable: a screen view logged before the
+    // kill-switch answer lands in a session that answer replaces, so it is lost.
+    // The generation ties each queued capture to the registration that queued it.
+    @MainActor
+    private static func captureScreenWhenSessionStarts(suppliesAutoLayout: Bool) {
+        stopWaitingForSessionStart()
+        sessionStartGeneration += 1
+        let generation = sessionStartGeneration
+        sessionStartObserver = NotificationCenter.default.addObserver(
+            forName: sdkDidEnable,
+            object: nil,
+            queue: .main
+        ) { _ in
+            Task { @MainActor in
+                guard sessionStartObserver != nil, sessionStartGeneration == generation else { return }
+                stopWaitingForSessionStart()
+                guard startAllowed, ConnectSDK.shared.isEnabled, let name = lastScreenName else { return }
+                let configuredLayout = suppliesAutoLayout
+                    ? ConnectConfigStore.dictionary(forKey: ConnectRNParsing.autoLayoutConfigKey)
+                    : nil
+                _ = ConnectApplicationHelper().setCurrentScreenName(name)
+                captureScreenLayout(
+                    name: name,
+                    delayMs: ConnectRNParsing.captureLayoutDelayMs(for: name, in: configuredLayout)
+                )
+            }
+        }
     }
 
     /// Disables the Connect SDK. Idempotent — the native SDK handles repeat
@@ -335,7 +476,11 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// a subsequent `enable()` re-initialises from `ConnectConfig.json`.
     func disable() throws -> Bool {
         bridgeLog.info("disable() called from JS.")
+        Self.recordAppStartChoice(false)
         Task { @MainActor in
+            // A later enable() may have run first; a never-started SDK has nothing to stop.
+            guard !HybridAcousticConnectRN.startAllowed, HybridAcousticConnectRN.loadedInProcess else { return }
+            HybridAcousticConnectRN.stopWaitingForSessionStart()
             ConnectSDK.shared.disable()
             bridgeLog.info("SDK disabled.")
         }
@@ -351,6 +496,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// Resolves `true` once the SDK accepted the token, `false` if the call was
     /// rejected (e.g. push not enabled). Never rejects.
     func pushDidRegisterWithToken(deviceToken: ArrayBuffer) throws -> Promise<Bool> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: false) }
         let token = deviceToken.toData(copyIfNeeded: true)
         return Promise.async { @MainActor in
             do {
@@ -366,6 +512,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// Forwards an APNs registration failure to the SDK as an `NSError`.
     /// Resolves `true` once forwarded, `false` on failure. Never rejects.
     func pushDidFailToRegister(error: PushErrorInfo) throws -> Promise<Bool> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: false) }
         let nsError = Self.nsError(from: error)
         return Promise.async { @MainActor in
             do {
@@ -386,6 +533,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// the bridge catches it and resolves `false` — the `EAC-RN-007` surface.
     /// Never rejects.
     func pushDidReceiveNotification(userInfo: [String: Variant_Bool_String_Double]) throws -> Promise<Bool> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: false) }
         let notification = HybridAcousticConnectNotification(userInfo: convertToAnyDictionary(input: userInfo))
         return Promise.async { @MainActor in
             do {
@@ -403,6 +551,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// processed; `false` (EAC-RN-007) in automatic/off mode via the same
     /// caught `pushModeNotManual`. Never rejects.
     func pushDidReceiveResponse(actionIdentifier: String, userInfo: [String: Variant_Bool_String_Double]) throws -> Promise<Bool> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: false) }
         let response = HybridAcousticConnectNotificationResponse(
             actionIdentifier: actionIdentifier,
             userInfo: convertToAnyDictionary(input: userInfo)
@@ -424,6 +573,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// `granted`: `true`/`false` forward; `nil` (notDetermined) is recorded by
     /// the OS, not forwarded — the SDK has no notion of an "unknown" state.
     func pushDidReceiveAuthorization(granted: Variant_Bool_NullType?, error: PushErrorInfo?) throws -> Promise<Bool> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: false) }
         // `nil` (notDetermined) is intentionally not forwarded — the SDK has no
         // notion of an "unknown" authorization. This resolves `true` ("handled —
         // accepted, not forwarded"), not a failure.
@@ -449,6 +599,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// result. Never rejects — a system error (or push-not-enabled) surfaces in
     /// `error` with `granted: false`.
     func pushRequestPermission() throws -> Promise<PushPermissionResult> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: PushPermissionResult(granted: false, error: .second("The Connect SDK is not started; call enable() first."))) }
         return Promise.async { @MainActor in
             do {
                 let result = try await ConnectSDK.shared.push.requestAuthorization()
@@ -465,6 +616,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// to a tri-state: `true` granted, `false` denied, `null` not determined.
     /// Never rejects — push-not-enabled resolves as `null`.
     func pushGetPermissionState() throws -> Promise<Variant_Bool_NullType> {
+        guard Self.startAllowed else { return Promise.resolved(withResult: .second(.null)) }
         return Promise.async { @MainActor in
             do {
                 if let granted = try await ConnectSDK.shared.push.getCurrentAuthorization() {
@@ -500,6 +652,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: Whether it was able to set the value as Boolean value.
     func setBooleanConfigItemForKey(key: String, value: Bool, moduleName: String) throws -> Bool {
+        guard Self.startAllowed else { return false }
         return ConnectConfigStore.set(key, value: value)
     }
     
@@ -510,6 +663,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: Whether it was able to set the value as Boolean value.
     func setStringItemForKey(key: String, value: String, moduleName: String) throws -> Bool {
+        guard Self.startAllowed else { return false }
         return ConnectConfigStore.set(key, value: value)
     }
     
@@ -520,6 +674,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: Whether it was able to set the value as Boolean value.
     func setNumberItemForKey(key: String, value: Double, moduleName: String) throws -> Bool {
+        guard Self.startAllowed else { return false }
         return ConnectConfigStore.set(key, value: value)
     }
   
@@ -531,6 +686,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: Whether it was able to set the value.
     func setConfigItemForKey(key: String, value: Variant_Bool_String_Double, moduleName: String) throws -> Bool {
+        guard Self.startAllowed else { return false }
         return ConnectConfigStore.set(key, value: convertVariantToAny(value))
     }
     
@@ -541,6 +697,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: The value of the configuration item key as a BOOL value.
     func getBooleanConfigItemForKey(theDefault: Bool, key: String, moduleName: String) throws -> Bool {
+        guard Self.startAllowed else { return theDefault }
         return ConnectConfigStore.bool(forKey: key, default: theDefault)
     }
     
@@ -551,6 +708,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: The value of the configuration item key as a NString value.
     func getStringItemForKey(theDefault: String, key: String, moduleName: String) throws -> Variant_NullType_String? {
+        guard Self.startAllowed else { return .second(theDefault) }
         let result = ConnectConfigStore.string(forKey: key, default: theDefault)
         return result.map { .second($0) }
     }
@@ -562,6 +720,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - moduleName: The name of the module to be updated. For EOCore settings, please use 'EOCore' which can be found the following files EOCoreBasicConfig.plist, EOCoreBasicConfig.properties or EOCoreAdvancedConfig.json and 'Connect' for Connect which can be found the following files ConnectBasicConfig.plist, ConnectBasicConfig.properties or ConnectAdvancedConfig.json.
     /// - Returns: The value of the configuration item key as a NSNumber value.
     func getNumberItemForKey(theDefault: Double, key: String, moduleName: String) throws -> Double {
+        guard Self.startAllowed else { return theDefault }
         return ConnectConfigStore.number(forKey: key, default: theDefault)
     }
     
@@ -572,6 +731,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - level: set a custom log level to the event.
     /// - Returns: Boolean value will return whether it was able to log the custom event.
     func logCustomEvent(eventName: String, values: Dictionary<String, Variant_Bool_String_Double>, level: Double) throws -> Bool {
+        guard Self.startAllowed else { return false }
         let logLevel = try getLogLevel(level: level)
         let result = ConnectCustomEvent().logEvent(eventName, values: convertToAnyDictionary(input: values), level: logLevel)
         return Self.warnIfRejected(result, api: "logCustomEvent", detail: eventName)
@@ -621,6 +781,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - level: set a custom log level to the event.
     /// - Returns: Boolean value will return whether it was able to log the signal message.
     func logSignal(values: AnyMap, level: Double) throws -> Bool {
+        guard Self.startAllowed else { return false }
         let logLevel = try getLogLevel(level: level)
         let payload = ConnectRNParsing.jsonSafeDictionary(values.toDictionary())
         let result = ConnectCustomEvent().logSignal(payload, level: logLevel)
@@ -653,6 +814,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
         let resolvedSignalType = signalType ?? "loggedIn"
         let resolvedParameters = additionalParameters
             ?? ConnectRNParsing.defaultIdentityParameters(for: resolvedSignalType)
+        guard Self.startAllowed else { return Promise.resolved(withResult: false) }
         return Promise.async { @MainActor in
             let result = ConnectSDK.shared.identity.log(
                 identifierName: identifierName,
@@ -676,18 +838,16 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - unhandled: Whether exception is unhandled.
     /// - Returns: Boolean value will return whether it was able to log the exception event.
     func logExceptionEvent(message: String, stackInfo: String, unhandled: Bool) throws -> Bool {
-        let exceptionDict: [String: Any] = [
-            "type": "React Plugin",
-            "message": message,
-            "stacktrace": stackInfo
-        ]
-        let result = ConnectCustomEvent().logNSExceptionEvent(nil, dataDictionary: exceptionDict, isUnhandled: unhandled)
+        guard Self.startAllowed else { return false }
+        let payload = ConnectRNExceptionPayload.make(message: message, stackInfo: stackInfo)
+        let result = ConnectCustomEvent().logNSExceptionEvent(payload.exception, dataDictionary: payload.data, isUnhandled: unhandled)
         return result
     }
     
     /// Requests that the framework logs a geographic location
     /// - Returns: Boolean value will return whether it was able to log the location event.
     func logLocation() throws -> Bool {
+        guard Self.startAllowed else { return false }
         let result = ConnectCustomEvent().logLocation(nil)
         return result
     }
@@ -699,6 +859,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - level: lThe monitoring level of the event.
     /// - Returns: Boolean value will return whether it was able to log the location event.
     func logLocationWithLatitudeLongitude(latitude: Double, longitude: Double, level: Double) throws -> Bool {
+        guard Self.startAllowed else { return false }
         let logLevel = try getLogLevel(level: level)
         let result = ConnectCustomEvent().logLocationUpdate(withLatitude: latitude, longitude: longitude, level: logLevel)
         return result
@@ -708,15 +869,29 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// - Parameters:
     ///   - target: Native node handle for a component from React Native.
     ///   - controlId: Control id a component from React Native.
-    /// - Returns: Boolean value will return whether it was able to log the click event.
+    /// - Returns: Whether the click was handed to the main thread: false for a
+    ///   click with no control id, which is left to the SDK.
+    ///
+    /// The view used to be a hardcoded nil, for which the SDK builds no
+    /// message, so a JavaScript click posted nothing and the id never reached
+    /// the collector (CA-161117). The view is now resolved from its React tag
+    /// on the main thread.
+    ///
+    /// Only an identified click is logged. The SDK's own touch capture already
+    /// posts a click for every tap, on the view touched; logging one without
+    /// an id here would only post the same tap twice. An identified one still
+    /// posts beside the SDK's: which of the two should stand is open.
     func logClickEvent(target: Double, controlId: String) throws -> Bool {
-      var result: Bool = false
-      Task { @MainActor in
-        let view: UIView? = nil
-        let result = ConnectCustomEvent().logClick(view, controlId: controlId, data: nil)
-        _ = result
-      }
-      return result
+        guard Self.startAllowed, !controlId.isEmpty else { return false }
+        let tag = Int(target)
+        Task { @MainActor in
+            guard let view = ConnectRNViewLookup.view(withTag: tag, in: ConnectRNViewLookup.foregroundWindows()) else {
+                bridgeLog.debug("logClickEvent(\(controlId, privacy: .public)): no view with tag \(tag); skipping.")
+                return
+            }
+            _ = ConnectCustomEvent().logClick(view, controlId: controlId, data: nil)
+        }
+        return true
     }
     
     /// Requests that the framework logs the text change events.
@@ -726,6 +901,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - text: The input string from txt control.
     /// - Returns: Boolean value will return whether it was able to log the text change event.
     func logTextChangeEvent(target: Double, controlId: String, text: Variant_NullType_String?) throws -> Bool {
+        guard Self.startAllowed else { return false }
         let view:UIView? = nil
         var data: [String: Any] = [:]
 
@@ -740,6 +916,8 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// - Parameter logicalPageName: Page name or title e.g. "Login View Controller"; Must not be empty.
     /// - Returns: Boolean value will return whether it was able to log the screenview event.
     func setCurrentScreenName(logicalPageName: String) throws -> Bool {
+        if ConnectRNParsing.isScreenName(logicalPageName) { Self.lastScreenName = logicalPageName }
+        guard Self.startAllowed else { return false }
         let result = ConnectApplicationHelper().setCurrentScreenName(logicalPageName)
         return result
     }
@@ -750,6 +928,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - referrer: Page name or title that loads logicalPageName. Could be empty.
     /// - Returns: Boolean value will return whether it was able to log the screenview event.
     func logScreenViewContextLoad(logicalPageName: Variant_NullType_String?, referrer: Variant_NullType_String?) throws -> Bool {
+        guard Self.startAllowed else { return false }
         let pageName: String? = { if case .second(let s) = logicalPageName { return s }; return nil }()
         let ref: String? = { if case .second(let s) = referrer { return s }; return nil }()
         let cllasss = pageName == nil ? "ReactNative" : "ReactNative_\(pageName!)"
@@ -763,6 +942,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     ///   - referrer: Page name or title that loads logicalPageName. Could be empty.
     /// - Returns: Boolean value will return whether it was able to log the screenview event.
     func logScreenViewContextUnload(logicalPageName: Variant_NullType_String?, referrer: Variant_NullType_String?) throws -> Bool {
+        guard Self.startAllowed else { return false }
         let pageName: String? = { if case .second(let s) = logicalPageName { return s }; return nil }()
         let ref: String? = { if case .second(let s) = referrer { return s }; return nil }()
         let cllasss = pageName == nil ? "ReactNative" : "ReactNative_\(pageName!)"
@@ -873,6 +1053,7 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
     /// the deferred overload still returned true the moment it scheduled, so
     /// the bridge reported success for a capture that never happened.
     func logScreenLayout(name: String, delay: Double) throws -> Bool {
+        guard Self.startAllowed else { return false }
         // Config reads only — safe on any thread, and cheap enough to do before
         // the hop so the closure below captures plain values.
         let configuredLayout = consumerSuppliedAutoLayout
@@ -907,6 +1088,15 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
         return true
     }
     
+    /// Captures a layout of the screen on display, with no screen view.
+    ///
+    /// On iOS this is what `logScreenLayout` already does: the bridge posts no
+    /// screen view there. The wrapper calls it on Android only, where
+    /// `logScreenLayout` also resumes capture and logs a LOAD.
+    func captureLayout(name: String, delay: Double) throws -> Bool {
+        return try logScreenLayout(name: name, delay: delay)
+    }
+
     /// Logs a dialog show event with the specified dialog information.
     /// - Parameters:
     ///   - dialogId: Unique identifier for the dialog.
@@ -981,7 +1171,26 @@ class HybridAcousticConnectRN: HybridAcousticConnectRNSpec {
         
         return true
     }
-    
+
+    /// Android only; a no-op here. The Connect iOS SDK captures a presented
+    /// view controller through the UIKit view-controller lifecycle, and a
+    /// React Native `<Modal>` is one (`RCTFabricModalHostViewController`), so
+    /// its layout is already posted with its controls. The JS side calls this
+    /// on Android only; it exists here because the Nitro spec is shared.
+    /// - Parameter viewTag: React tag of the modal's host view (unused).
+    /// - Returns: Always `false`: nothing was captured by this call.
+    func logModalLayout(viewTag: Double) throws -> Bool {
+        return false
+    }
+
+    /// Android only; resolves `false` at once here, as ``logModalLayout(viewTag:)``
+    /// captures nothing on iOS.
+    /// - Parameter viewTag: React tag of the modal's host view (unused).
+    /// - Returns: A promise resolved with `false`.
+    func flushModalLayout(viewTag: Double) throws -> Promise<Bool> {
+        return Promise.resolved(withResult: false)
+    }
+
     // The bodies below moved to ConnectRNParsing (behaviour-preserving
     // extraction); these thin delegates keep the class API stable.
     func testModuleName(moduleName: String) throws -> String {

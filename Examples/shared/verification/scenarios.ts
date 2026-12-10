@@ -111,8 +111,6 @@ export const SCENARIOS: Record<string, Scenario> = {
       "referrer is the screen you came from. The iOS bug set it to the screen's own name on every event, which collapses a whole session into one replay step. Android already chained it correctly.",
     channel: 'ios-native',
     platform: 'ios',
-    blockedBy:
-      'Fixed in iOS source on 2026-08-20, but the newest published pod (AcousticConnectDebug 2.1.18) was tagged 2026-07-29. Running this today records the failing baseline.',
   },
   'webview-post-not-replayed-as-get': {
     key: 'webview-post-not-replayed-as-get',
@@ -134,6 +132,26 @@ export const SCENARIOS: Record<string, Scenario> = {
       "No row carries the address in `accessibility.label`. Masking used to redact an element's value only and serialise the accessibility object verbatim, so on React Native — where a <Text> node's label defaults to its own content — a masked address still travelled in the label. `accessibility.id` is still present and unredacted, deliberately: it identifies the element rather than describing it. Needs Connect iOS 2.1.22+ or Android 11.0.23-beta+ — both published, and AndroidVersion / iOSVersion are empty in ConnectConfig.example.json, so an unpinned sample resolves them. Against a pinned older SDK this records the failing baseline instead.",
     channel: 'native',
     platform: 'both',
+  },
+  'masking-value-id-rules': {
+    key: 'masking-value-id-rules',
+    title: 'Masking applies value, id and password rules',
+    action:
+      'Open this screen, type a value starting with SECRET- into the last field, then tap the send button. Read each row in the posted layout message, and the screenshot that comes with the tap.',
+    expected:
+      "Every row arrives masked per the config's Sensitive rules: the address as xxxxxxxxxx9#xxxx#xxx whether or not it has a label, the card number as 9999 9999 9999 9999, never the typed text. No id or tap target carries the address, and the tap's screenshot obscures every masked row, the typed one included. The password field arrives as dots on Android and masked per the Sensitive rules on iOS. The fix is in the Connect Android SDK: its Compose capture applied only MaskAccessibilityLabelList, and its Views capture — the one React Native goes through — sent a password field as typed. On Android the password row needs a Connect Android build newer than 11.1.14-beta; AndroidVersion is empty in ConnectConfig.example.json, so an unpinned sample resolves the newest one. The address and the SECRET- prefix match MaskValueList; row 3 matches MaskIdList on Android and MaskAccessibilityIdList on iOS, both by its testID.",
+    channel: 'android-native',
+    platform: 'android',
+  },
+  'textinput-focus-events': {
+    key: 'textinput-focus-events',
+    title: 'A tapped text field keeps its focus events',
+    action:
+      'Tap the field under test, then the button, then both again. Hide the keyboard first if it covers them.',
+    expected:
+      "The counter reads focus 2, blur 2, end editing 2. On Android a tap on a field used to replace React Native's focus listener, so the counter stopped at focus 1 or 0, blur 0, end editing 0.",
+    channel: 'rn',
+    platform: 'android',
   },
 }
 

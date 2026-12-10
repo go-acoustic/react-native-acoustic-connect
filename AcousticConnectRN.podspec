@@ -157,6 +157,8 @@ Pod::Spec.new do |s|
       'ios/Tests/**/*.swift',
       'ios/ConnectRNParsing.swift',
       'ios/ConnectRNScreenResolution.swift',
+      'ios/ConnectRNExceptionPayload.swift',
+      'ios/ConnectRNViewLookup.swift',
       'nitrogen/generated/ios/swift/Variant_Bool_String_Double.swift',
     ]
     # ios/ConnectRNParsing.swift does `import Connect`. CocoaPods test_specs

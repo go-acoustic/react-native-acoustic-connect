@@ -1,4 +1,4 @@
-// Copyright (C) 2025 Acoustic, L.P. All rights reserved.
+// Copyright (C) 2025, 2026 Acoustic, L.P. All rights reserved.
 //
 // NOTICE: This file contains material that is confidential and proprietary to
 // Acoustic, L.P. and/or other developers. No license is granted under any intellectual or
@@ -33,9 +33,6 @@ import androidx.activity.ComponentActivity
 import androidx.fragment.app.DialogFragment
 import com.acoustic.connect.android.connectmod.Connect
 import com.acoustic.connect.android.connectmod.Connect.TLF_ON_FOCUS_CHANGE_IN
-import com.acoustic.connect.android.connectmod.Connect.TLF_ON_FOCUS_CHANGE_OUT
-import com.acoustic.connect.android.connectmod.Connect.TLF_UI_KEYBOARD_DID_HIDE_NOTIFICATION
-import com.acoustic.connect.android.connectmod.Connect.TLF_UI_KEYBOARD_DID_SHOW_NOTIFICATION
 import com.acoustic.connect.android.connectmod.Connect.enable
 import com.acoustic.connect.android.connectmod.Connect.getApplication
 import com.acoustic.connect.android.connectmod.Connect.init
@@ -55,6 +52,7 @@ import com.acoustic.connect.android.connectmod.push.core.MobileServiceType
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.views.modal.ReactModalHostView
 import com.margelo.nitro.NitroModules.Companion.applicationContext
 import com.margelo.nitro.acousticconnectrn.HybridAcousticConnectRNSpec
 import com.margelo.nitro.acousticconnectrn.PushErrorInfo
@@ -66,10 +64,13 @@ import com.margelo.nitro.core.AnyMap
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.NullType
 import com.margelo.nitro.core.Promise
+import com.tl.uic.util.kotlin.DecoratorOnFocusChangeListener
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Collections
 import java.util.Objects
+import java.util.WeakHashMap
 
 
 class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
@@ -100,7 +101,7 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
             // activity `onResume` fires before the lifecycle listener was
             // registered (slow JS bundle, RAM-bundle apps, dev hot reload)
             // would leave the SDK uninitialised until the next resume.
-            maybeAutoInitOnMain()
+            if (startAllowed) maybeAutoInitOnMain()
         }
     }
 
@@ -156,8 +157,27 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
             Connect.init(app)
         }
         Connect.enable()
+        identifyControlsByTestId()
         maybeEnablePushOnMain(app)
         Log.i(TAG, "[bridge] SDK auto-initialised at bridge construction")
+    }
+
+    /**
+     * Has the native SDK identify a control by its `testID` rather than by its
+     * React tag. A React Native view's id is its React tag, a number that names
+     * no id resource, so without this every control is posted with that number
+     * as its id. React Native keeps the `testID` as a view tag, which the SDK
+     * reads once `ViewTagForId` is on (off by default, as in other apps the plain
+     * tag may hold anything). An SDK older than the setting ignores the key.
+     *
+     * Set after every `Connect.init` / `Connect.enable`: `Connect.init` reloads
+     * the module's configuration from its files, which drops the value.
+     * MUST be called on the main looper.
+     */
+    private fun identifyControlsByTestId() {
+        if (!Connect.updateConfig(VIEW_TAG_FOR_ID_KEY, "true", TEALEAF_MODULE)) {
+            Log.w(TAG, "[bridge] $VIEW_TAG_FOR_ID_KEY not set; controls keep their React tag as id")
+        }
     }
 
     /**
@@ -257,14 +277,27 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
         // `true` reflects "accepted dispatch", not "succeeded"; the actual
         // work logs its own success or failure on main.
         runOnMain {
+            startAllowed = true
             tryRegisterLifecycleListenerOnMain()
             val application = resolveApplication() ?: run {
                 Log.w(TAG, "[bridge] enable() bailed — Application still null on main thread")
                 return@runOnMain
             }
+            val wasEnabled = Connect.isEnabled()
             Connect.init(application)
             Connect.enable()
+            identifyControlsByTestId()
             maybeEnablePushOnMain(application)
+            // The activity on screen resumed while the SDK was off, so it was
+            // never handed to the SDK; without this, capture waits for the
+            // next resume.
+            if (!wasEnabled) {
+                getCurrentActivity()?.let { activity ->
+                    onResume(activity, null)
+                    TouchForwarding.install(activity)
+                    screenOnDisplay?.let { logScreenLayout(it, -1.0) }
+                }
+            }
             Log.i(TAG, "[bridge] SDK initialised")
         }
         return true
@@ -277,7 +310,9 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
      */
     override fun disable(): Boolean {
         Log.i(TAG, "[bridge] disable() called from JS")
+        forgetRoute()
         runOnMain {
+            startAllowed = false
             Connect.disable()
             Log.i(TAG, "[bridge] SDK disabled")
         }
@@ -829,8 +864,10 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
      */
     override fun logClickEvent(target: Double, controlId: String): Boolean {
         return withResolvedView(target.toInt(), "logClickEvent") { view, activity ->
+            // A tap may close a modal: send its waiting layout before it can.
+            modalLayouts.onTap(view)
             if (view is EditText) {
-                addFocusAndRegister(view, null, activity)
+                addFocusAndRegister(view, activity)
             } else if (TextUtils.isEmpty(controlId)) {
                 logEvent(view, "click")
             } else {
@@ -848,8 +885,10 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
      */
     fun logClickEvent(target: Double): Boolean {
         return withResolvedView(target.toInt(), "logClickEvent") { view, activity ->
+            // A tap may close a modal: send its waiting layout before it can.
+            modalLayouts.onTap(view)
             if (view is EditText) {
-                addFocusAndRegister(view, null, activity)
+                addFocusAndRegister(view, activity)
             } else {
                 logEvent(view, "click")
             }
@@ -869,7 +908,7 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
         return withResolvedView(target.toInt(), "logTextChangeEvent") { view, activity ->
             if (view is EditText && view.onFocusChangeListener == null) {
                 logEvent(view, TLF_ON_FOCUS_CHANGE_IN, controlId)
-                addFocusAndRegister(view, controlId, activity)
+                addFocusAndRegister(view, activity)
             }
         }
     }
@@ -899,17 +938,23 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
     private fun withResolvedView(
         viewTag: Int,
         api: String,
+        onSkipped: () -> Unit = {},
         block: (View, Activity) -> Unit
     ): Boolean {
         val ctx = applicationContext ?: return false
         runOnMain {
             try {
                 val view = UIManagerHelper.getUIManagerForReactTag(ctx, viewTag)
-                    ?.resolveView(viewTag) ?: return@runOnMain
-                val activity = getCurrentActivity() ?: return@runOnMain
-                block(view, activity)
+                    ?.resolveView(viewTag)
+                val activity = getCurrentActivity()
+                if (view == null || activity == null) {
+                    onSkipped()
+                } else {
+                    block(view, activity)
+                }
             } catch (e: Exception) {
                 Log.v(TAG, "$api error: ${e.message}", e)
+                onSkipped()
             }
         }
         return true
@@ -932,6 +977,14 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
      * that call the bridge methods directly.
      */
     private fun isCaptureAllowed(): Boolean = Connect.isEnabled()
+
+    // The route `<Connect>` last navigated to, so the bridge can post its
+    // UNLOAD when the next one is entered.
+    private val routeLock = Any()
+    private var currentRoute: String? = null
+
+    @Volatile
+    private var screenOnDisplay: String? = null
 
     /**
      * Requests that the framework save the current application page name.
@@ -969,6 +1022,7 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
      * @return True if the operation was successful, false otherwise.
      */
     override fun setCurrentScreenName(logicalPageName: String): Boolean {
+        if (logicalPageName.isNotBlank()) screenOnDisplay = logicalPageName
         // Nothing should advance capture state while disabled. Cheaper than it
         // was — this no longer captures a layout — but still the wrong thing to
         // do behind a `disable()`.
@@ -1004,7 +1058,10 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
         // into a crash; the sample now calls this method directly, so the path is
         // easy to reach from JS.
         val activity = getCurrentActivity() ?: return false
-        return logScreenview(activity, logicalPageName?.asSecondOrNull().toString(), ConnectScreenviewType.LOAD, referrer?.asSecondOrNull())
+        // A null name is refused, as on iOS. It used to be stringified, so a
+        // screen named "null" reached analytics (CA-161120).
+        val pageName = logicalPageName?.asSecondOrNull() ?: return false
+        return logScreenview(activity, pageName, ConnectScreenviewType.LOAD, referrer?.asSecondOrNull())
     }
 
     /**
@@ -1022,7 +1079,10 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
         // into a crash; the sample now calls this method directly, so the path is
         // easy to reach from JS.
         val activity = getCurrentActivity() ?: return false
-        return logScreenview(activity, logicalPageName?.asSecondOrNull().toString(), ConnectScreenviewType.UNLOAD, referrer?.asSecondOrNull())
+        // A null name is refused, as on iOS. It used to be stringified, so a
+        // screen named "null" reached analytics (CA-161120).
+        val pageName = logicalPageName?.asSecondOrNull() ?: return false
+        return logScreenview(activity, pageName, ConnectScreenviewType.UNLOAD, referrer?.asSecondOrNull())
     }
 
     /**
@@ -1048,10 +1108,7 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
         // which is not a reason to skip the screenview and layout that follow — they
         // are what the caller asked for. Treating it as fatal would suppress capture
         // in cases that capture fine today.
-        resumeConnect(getCurrentActivity(), name, false)
-        // The 3-arg overload takes a nullable Activity, so this one is safe to pass
-        // through — unlike the 4-arg overload the context methods use.
-        logScreenview(getCurrentActivity(), name, ConnectScreenviewType.LOAD)
+        logRouteScreenviews(getCurrentActivity(), name)
         var result = false
         // The layout capture below needs a real activity: it used to go through
         // Objects.requireNonNull, which threw when the activity had gone away
@@ -1067,6 +1124,62 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
             )
         }
         return result
+    }
+
+    /**
+     * Resumes capture for [name], first posting an UNLOAD of the route left
+     * when [name] is a different route (CA-161120). Nothing else here is the
+     * bridge's: the LOAD and its referrer stay the SDK's.
+     *
+     * The UNLOAD names the route left as its own referrer, as iOS does. That
+     * also makes the SDK name it as the referrer of the LOAD `resumeConnect`
+     * posts next: the SDK takes a missing referrer from the last referrer it
+     * was given (`Logger.logScreenview`), and an UNLOAD sets that even when the
+     * queue refuses it. Before, the last referrer was whatever the app last
+     * passed to `logScreenViewContextLoad`, so every route carried it. Connect
+     * Android SDKs with the native fix name the screen on display instead,
+     * which is the same route.
+     *
+     * Only routes count: a direct screen view is the app's own call. With no
+     * activity no UNLOAD can be posted (the four-argument overload needs one),
+     * but the route is still recorded.
+     */
+    private fun logRouteScreenviews(activity: Activity?, name: String) {
+        val left: String?
+        synchronized(routeLock) {
+            left = currentRoute.takeIf { it != name }
+            currentRoute = name
+        }
+        if (activity != null && left != null) {
+            logScreenview(activity, left, ConnectScreenviewType.UNLOAD, left)
+        }
+        resumeConnect(activity, name, false)
+        // The 3-arg overload takes a nullable Activity, so this one is safe to pass
+        // through — unlike the 4-arg overload the context methods use.
+        logScreenview(activity, name, ConnectScreenviewType.LOAD)
+    }
+
+    /** Forgets the route, so nothing navigated before a `disable()` is unloaded after it. */
+    private fun forgetRoute() {
+        synchronized(routeLock) {
+            currentRoute = null
+        }
+    }
+
+    /**
+     * Captures a layout of the screen on display, with no screen view and no
+     * resume: what `logScreenLayout` does after its navigation half.
+     *
+     * The wrapper calls it when the keyboard hides (CA-161119). Android posted
+     * a layout only on a route change or a return to the foreground, so what
+     * the user typed reached no layout unless one of those followed while the
+     * field was on screen.
+     */
+    override fun captureLayout(name: String, delay: Double): Boolean {
+        if (!isCaptureAllowed()) return false
+        val activity = getCurrentActivity() ?: return false
+        if (!Connect.canCaptureUserEvents(null, name)) return false
+        return logAutomaticScreenLayout(activity, name, resolveCaptureLayoutDelayMs(name, delay))
     }
 
     /**
@@ -1434,6 +1547,80 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
     }
 
     /**
+     * Lays out the dialog of the React Native `<Modal>` whose native host view
+     * is [viewTag]. The JS side calls it from every `<Modal>`'s `onShow`.
+     *
+     * A `<Modal>` is a dialog window of its own, outside the activity's view
+     * tree, so the screen capture never laid it out. When to lay
+     * it out is [ModalLayoutCapture]'s; each layout goes through
+     * [DialogLayout.log], as `Connect.logDialogLayout` would, named after the
+     * current screen, with no screen view of its own.
+     *
+     * `logScreenLayoutSetOnShowListener` is not used: it replaces the dialog's
+     * `OnShowListener`, which is how React Native delivers `onShow` to JS.
+     *
+     * @param viewTag React tag of the modal's host view (`ReactModalHostView`).
+     * @return False while the SDK is disabled or without a React context; true
+     *   once the lookup was handed to the main looper. A tag that does not
+     *   resolve to a showing modal is skipped there, and logged.
+     */
+    override fun logModalLayout(viewTag: Double): Boolean {
+        if (!isCaptureAllowed()) return false
+        return withResolvedView(viewTag.toInt(), "logModalLayout") { view, activity ->
+            val dialog = (view as? ReactModalHostView)?.dialog
+            if (dialog == null) {
+                Log.v(TAG, "logModalLayout: tag ${viewTag.toInt()} is not a shown modal (${view.javaClass.simpleName})")
+            } else {
+                modalLayouts.track(activity, dialog)
+            }
+        }
+    }
+
+    /**
+     * Called by the JS `<Modal>` wrapper before the modal whose host view is
+     * [viewTag] closes: sends its layout still waiting, and resolves once every
+     * layout of the modal has been taken, so the close can wait for it. Once
+     * dismissed, a dialog can no longer be laid out. Every close of a React
+     * Native modal, the back button's included, goes through JS.
+     *
+     * @return Resolves true when the close waited for a layout; false when
+     *   nothing was waiting, the SDK is disabled, there is no React context, or
+     *   the tag is not a tracked modal.
+     */
+    override fun flushModalLayout(viewTag: Double): Promise<Boolean> {
+        if (!isCaptureAllowed()) return Promise.resolved(false)
+        val promise = Promise<Boolean>()
+        val handed = withResolvedView(
+            viewTag.toInt(),
+            "flushModalLayout",
+            onSkipped = { promise.resolve(false) },
+        ) { view, _ ->
+            val decor = (view as? ReactModalHostView)?.dialog?.window?.decorView
+            if (decor == null) {
+                promise.resolve(false)
+            } else {
+                modalLayouts.flush(decor) { waited -> promise.resolve(waited) }
+            }
+        }
+        if (!handed) promise.resolve(false)
+        return promise
+    }
+
+    /**
+     * When to lay out each `<Modal>` [logModalLayout] was told about. Touched on
+     * the main looper only.
+     */
+    private val modalLayouts = ModalLayoutCapture(
+        settleDelayMs = {
+            resolveCaptureLayoutDelayMs(Connect.getCurrentLogicalPageName(), -1.0).toLong()
+        },
+        captureAllowed = {
+            isCaptureAllowed() && Connect.canCaptureUserEvents(null, Connect.getCurrentLogicalPageName())
+        },
+        logLayout = { activity, dialog, onDone -> DialogLayout.log(activity, dialog, onDone) },
+    )
+
+    /**
      * Unwraps a Nitro variant to the underlying JS value it carries — a
      * [Boolean], [String], or [Double].
      *
@@ -1635,47 +1822,31 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
         return applicationContext?.currentActivity
     }
 
+    private val keyboardDecorators: MutableSet<DecoratorOnFocusChangeListener> =
+        Collections.newSetFromMap(WeakHashMap())
+
     /**
      * Add focus listener to handle EditText UI control.
      *
      * @param textView        Input TextView.
-     * @param accessibilityID Accessibility ID(virtual id).
      * @param activity        Current activity.
      */
-    fun addFocusAndRegister(textView: TextView, accessibilityID: String?, activity: Activity) {
-        textView.onFocusChangeListener = OnFocusChangeListener { v: View, hasFocus: Boolean ->
-            if (hasFocus) {
-                val imm = v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showSoftInput(v, InputMethodManager.SHOW_FORCED)
-                // The soft keyboard has no real View in the hierarchy to report, and
-                // Tealeaf's own com.tl.uic.util.keyboardview.KeyboardView is an internal
-                // type this bridge can no longer import. A plain View is a placeholder
-                // standing in for "the keyboard" as the logEvent target — the same
-                // substitution Tealeaf's own native TLHelper.CustomOnFocusListener makes
-                // for this identical notification.
-                val keyboardEventTarget = View(v.context.applicationContext)
-
-                if (TextUtils.isEmpty(accessibilityID)) {
-                    logEvent(keyboardEventTarget, TLF_UI_KEYBOARD_DID_SHOW_NOTIFICATION)
-                    logEvent(v, TLF_ON_FOCUS_CHANGE_IN)
-                } else {
-                    logEvent(keyboardEventTarget, TLF_UI_KEYBOARD_DID_SHOW_NOTIFICATION, accessibilityID!!)
-                    logEvent(v, TLF_ON_FOCUS_CHANGE_IN, accessibilityID!!)
-                }
-            } else {
-                logEvent(v, TLF_ON_FOCUS_CHANGE_OUT)
-                val imm = v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.hideSoftInputFromWindow(v.windowToken, 0)
-
-                // Same placeholder-View substitution as the show-notification branch above.
-                val keyboardEventTarget = View(v.context.applicationContext)
-
-                if (TextUtils.isEmpty(accessibilityID)) {
-                    logEvent(keyboardEventTarget, TLF_UI_KEYBOARD_DID_HIDE_NOTIFICATION)
-                } else {
-                    logEvent(keyboardEventTarget, TLF_UI_KEYBOARD_DID_HIDE_NOTIFICATION, accessibilityID!!)
-                }
+    fun addFocusAndRegister(textView: TextView, activity: Activity) {
+        val existing = textView.onFocusChangeListener
+        val listener = existing as? DecoratorOnFocusChangeListener
+            ?: DecoratorOnFocusChangeListener().also { decorator ->
+                existing?.let { decorator.add(it) }
+                textView.onFocusChangeListener = decorator
             }
+        if (keyboardDecorators.add(listener)) {
+            listener.add(OnFocusChangeListener { v: View, hasFocus: Boolean ->
+                val imm = v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                if (hasFocus) {
+                    imm.showSoftInput(v, InputMethodManager.SHOW_FORCED)
+                } else {
+                    imm.hideSoftInputFromWindow(v.windowToken, 0)
+                }
+            })
         }
 
         registerFormField(textView, activity)
@@ -1734,6 +1905,12 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
             return
         }
 
+        if (!startAllowed) {
+            // Connect's push service starts the SDK by itself when a push
+            // arrives, whatever the app's choice; stop it before it captures.
+            if (isEnabled()) Connect.disable()
+            return
+        }
         if (!isEnabled()) {
             if (getApplication() == null) {
                 val app = resolveApplication() ?: return
@@ -1743,9 +1920,11 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
             // call the native SDK's `Connect.enable()` directly so the
             // log line "called from JS" doesn't fire on lifecycle wake-ups.
             Connect.enable()
+            identifyControlsByTestId()
             resolveApplication()?.let { maybeEnablePushOnMain(it) }
         }
         onResume(activity, null)
+        TouchForwarding.install(activity)
     }
 
     /**
@@ -1776,6 +1955,25 @@ class HybridAcousticConnectRN : HybridAcousticConnectRNSpec(),
 
     companion object {
         const val TAG = "AcousticConnectRN"
+
+        /**
+         * Whether the bridge may start the SDK on its own: `Connect.AutoStart`
+         * until the app calls `enable()` (true) or `disable()` (false). Kept
+         * for the process, so a JS reload or the next resume cannot undo the
+         * app's `disable()`. Touched only on the main looper.
+         */
+        @JvmStatic
+        internal var startAllowed: Boolean = BuildConfig.AUTO_START
+
+        /**
+         * Native SDK setting naming a control by its String view tag (the
+         * `testID`). A literal rather than `Connect.TLF_VIEW_TAG_FOR_ID`, so the
+         * bridge still builds against an SDK that predates the constant.
+         */
+        const val VIEW_TAG_FOR_ID_KEY = "ViewTagForId"
+
+        /** The native SDK module whose configuration holds [VIEW_TAG_FOR_ID_KEY]. */
+        const val TEALEAF_MODULE = "Tealeaf"
         const val DIALOG_CAPTURE_DELAY_MS = 500L // Configurable delay for dialog screenshot capture
 
         /** Key holding the per-screen capture delay, in milliseconds, inside a layout-config rule. */

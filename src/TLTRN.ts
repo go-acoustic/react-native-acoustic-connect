@@ -1,5 +1,5 @@
 /********************************************************************************************
-* Copyright (C) 2025 Acoustic, L.P. All rights reserved.
+* Copyright (C) 2025, 2026 Acoustic, L.P. All rights reserved.
 *
 * NOTICE: This file contains material that is confidential and proprietary to
 * Acoustic, L.P. and/or other developers. No license is granted under any intellectual or
@@ -13,6 +13,7 @@ import MessageQueue from "react-native/Libraries/BatchedBridge/MessageQueue.js";
 import { Platform } from "react-native";
 import KeyboardListener from "./utils/KeyboardListener";
 import DialogListener from "./utils/DialogListener";
+import { installModalLayoutCapture } from "./utils/ModalLayoutCapture";
 import type { DialogEvent, DialogButtonClickEvent, DialogDismissEvent } from "./utils/DialogListener";
 import AcousticConnectRN from './index'; 
 
@@ -40,6 +41,51 @@ global.ErrorUtils?.setGlobalHandler?.((e: any, isFatal: boolean) => {
     previousGlobalErrorHandler?.(e, isFatal);
   }
 });
+
+/** React's fiber tag for a host component (a native view). */
+const HOST_COMPONENT_FIBER_TAG = 5;
+
+/** Bounds the walk up the fiber tree; far past any real nesting. */
+const MAX_FIBER_DEPTH = 64;
+
+/** The id a fiber names its control by: `id`, then `nativeID`, then `testID`. */
+function controlIdOf(fiber: any): string | undefined {
+  const props = fiber?.memoizedProps;
+  for (const key of ['id', 'nativeID', 'testID']) {
+    const value = props?.[key];
+    if (typeof value === 'string' && value.length > 0) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Walks from the touched fiber up to the nearest one with an id, and returns
+ * that id with the native tag of the host view at or below it on the way up:
+ * the view of the control the app named. Returns `undefined` when nothing on
+ * the way has an id. `nativeTag` is undefined when no host view was passed.
+ */
+export function findIdentifiedControl(
+  fiber: any
+): { controlId: string; nativeTag?: number } | undefined {
+  let node = fiber;
+  let hostTag: number | undefined;
+  for (let depth = 0; node && depth < MAX_FIBER_DEPTH; depth++) {
+    if (node.tag === HOST_COMPONENT_FIBER_TAG) {
+      const tag = node.stateNode?.canonical?.nativeTag;
+      if (typeof tag === 'number') {
+        hostTag = tag;
+      }
+    }
+    const controlId = controlIdOf(node);
+    if (controlId) {
+      return { controlId, nativeTag: hostTag };
+    }
+    node = node.return;
+  }
+  return undefined;
+}
 
 class TLTRN {
   static currentScreen =
@@ -154,23 +200,47 @@ class TLTRN {
     return result;
   };
 
+  /**
+   * Captures a layout of the current screen without logging a screen view.
+   *
+   * @param name    Screen name to associate with the capture.
+   * @param delayMs As for {@link TLTRN.logScreenLayout}; omit it to use the
+   *   configured `CaptureLayoutDelay`.
+   */
+  static captureLayout = (name: string | undefined, delayMs?: number) => {
+    let result = false
+    try {
+      result = AcousticConnectRN.captureLayout(
+        name || '',
+        delayMs === undefined ? TLTRN.USE_CONFIGURED_CAPTURE_DELAY : delayMs
+      );
+    } catch (error: Error | any) {
+      console.log('CaptureLayout error: ', error.message);
+    }
+    return result;
+  };
+
   static logClickEvent = async (event: any) => {
     let result = false
 
     // Fabric exposes the host tag as `__nativeTag` (double underscore).
     // Paper used `_nativeTag` (single). Read both for safety.
-    const target = event?.target?.__nativeTag ?? event?.target?._nativeTag;
-    if (target == null) {
+    const touchedTag = event?.target?.__nativeTag ?? event?.target?._nativeTag;
+    if (touchedTag == null) {
       return result;
     }
 
-    // controlId comes from the touched view's `id` prop. Fiber internals can
-    // vary across React versions, so guard each access.
+    // The control the app named, found from the touched view up. A tap on a
+    // button's label hits the label's text view, while the id is on the
+    // button (CA-161117). Fiber internals can vary across React versions, so
+    // guard each access.
+    let target: number = touchedTag;
     let controlId = '';
     try {
-      const fiberId = event?._targetInst?.memoizedProps?.id;
-      if (typeof fiberId === 'string' && fiberId.length > 0) {
-        controlId = fiberId;
+      const control = findIdentifiedControl(event?._targetInst);
+      if (control) {
+        controlId = control.controlId;
+        target = control.nativeTag ?? touchedTag;
       } else if (Array.isArray(event?._dispatchInstances)) {
         const found = event._dispatchInstances.find(
           (node: any) => node?.memoizedProps?.id
@@ -499,5 +569,14 @@ class TLTRN {
   };
 }
 const keyListener = KeyboardListener._instance(TLTRN);
+
+// Android: every <Modal> lays out its dialog once shown, and its waiting
+// layout before it closes. The native module is read when a modal shows or
+// closes, not here: during the circular import with ./index it is not assigned
+// yet.
+installModalLayoutCapture({
+  log: (viewTag) => AcousticConnectRN?.logModalLayout?.(viewTag) ?? false,
+  flush: (viewTag) => AcousticConnectRN?.flushModalLayout?.(viewTag) ?? Promise.resolve(false),
+});
 
 export default TLTRN;
